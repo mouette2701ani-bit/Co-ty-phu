@@ -49,8 +49,10 @@ footer{pointer-events:auto;width:min(520px,100%);margin:0 auto;padding:10px 12px
 #say{text-align:center;font-weight:700;min-height:22px;text-wrap:balance}
 #acts{display:flex;gap:8px;min-height:52px}
 #acts button{flex:1 1 auto;padding:6px 10px}#acts .big{flex-grow:3}
-nav{display:grid;grid-template-columns:repeat(5,auto);gap:6px}
+nav{display:grid;grid-template-columns:repeat(6,auto);gap:6px}
 nav button{position:relative;padding:4px;font-size:15px;white-space:nowrap;box-shadow:none;background:#f7e8d6}
+
+#amts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#amts button{padding:4px}
 
 #fly{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #fly>*{position:absolute;transform:translate(-50%,-100%);font-weight:800;animation:fly 1.7s ease-out forwards;white-space:nowrap}

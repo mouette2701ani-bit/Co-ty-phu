@@ -107,10 +107,11 @@ async function animate(e, id) {
   const pay = async () => {
     const { from, to, amt, why } = e;
     if (to === null && why.startsWith('Mua') || amt === 0) return;
+    if (why === 'Quà tặng') { emote(from, 4); await world.wait(700); }
     if (from !== null) { fly(from, 'minus', '−' + amt); note(`${nm(from)} trả ${amt} xu (${why})`); }
     if (to !== null && to !== 'pot') { fly(to, 'plus', '+' + amt, from === null ? 0 : 34); if (from === null) note(`${nm(to)} nhận ${amt} xu (${why})`); }
     from === null ? sfx.coin() : sfx.lose(); $('say').textContent = `${why}: ${xu(amt)}`;
-    if (why.startsWith('Giải cứu') || why.startsWith('Hoàn thành')) { world.burst(to, 20); sfx.love(); }
+    if (why === 'Quà tặng' || why.startsWith('Giải cứu') || why.startsWith('Hoàn thành')) { world.burst(to, 20); sfx.love(); }
     await world.wait(750);
   };
   switch (e.t) {
@@ -126,6 +127,7 @@ async function animate(e, id) {
       await Promise.race([seen, new Promise(r => setTimeout(r, c.dare ? 7000 : 4500))]);
       if (id === epoch && dlgKind === 'card') close(); break;
     }
+    case 'give': emote(e.p, 4); await world.wait(750); world.setProp(e.i, { o: e.to, lv: e.lv, m: e.m }, true); world.burst(e.to, 16); $('say').textContent = `${nm(e.p)} tặng ${TILES[e.i].name} cho ${nm(e.to)}!`; note(`${nm(e.p)} sang tên ${TILES[e.i].name} cho ${nm(e.to)}`); await world.wait(900); break;
     case 'own': world.setProp(e.i, { o: e.p, lv: 0, m: 0 }, true); fly(e.p, 'minus', '−' + TILES[e.i].price); sfx.build(); world.burst(e.p, 6); note(`${nm(e.p)} mua ${TILES[e.i].name}`); await world.wait(600); break;
     case 'build': world.setProp(e.i, { o: e.p, lv: e.lv, m: 0 }, true); if (!e.down) { sfx.build(); if (e.lv === 4) world.burst(-1, 24); note(`${nm(e.p)} xây ${LV[e.lv].toLowerCase()} ở ${TILES[e.i].name}`); } await world.wait(350); break;
     case 'stay': $('say').textContent = 'Chưa ra được, vẫn còn bị giận!'; await world.wait(700); break;
@@ -172,7 +174,8 @@ function tile(i) {
       if (d.lv) acts += btn(`Bán một cấp +${houseCost(i) / 2}`, 'sell'); else if (!d.m) acts += btn(`Cầm cố +${loan(i)}`, 'mortgage'); else if (!debt) acts += btn(`Chuộc lại −${redeem(i)}`, 'redeem', M < redeem(i), 'sun');
     }
   }
-  open('tile', `<div class="top"><img alt="" src="${arts[i]}"><h2>${t.name}</h2></div>${body}${acts}${CLOSE}`, { act: a => { close(); play({ t: a, i }); } });
+  if (d && d.o === me() && !busy && canGive(me())) acts += `<button data-do="gift">Sang tên cho ${esc(nm(other(me())))}</button>`;
+  open('tile', `<div class="top"><img alt="" src="${arts[i]}"><h2>${t.name}</h2></div>${body}${acts}${CLOSE}`, { act: a => { close(); play({ t: a, i }); }, gift: () => giveLand(i, me()) });
 }
 const row = (i, extra = '', tag = 'button', attr = `data-do="tile:${i}"`) => { const t = TILES[i], d = s.props[i]; return `<${tag} class="prop" ${attr}><i style="background:${t.k === 'land' ? GROUPS[t.g] : '#8a8fa8'}"></i><img alt="" src="${arts[i]}"><span>${t.name}<small>${d.m ? 'Đang cầm cố' : (t.k === 'land' ? LV[d.lv] + ', ' : '') + 'thuê ' + rent(s, i)}${t.k === 'land' && hasPair(s, i) ? ', đủ cặp' : ''}</small></span>${extra}</${tag}>`; };
 function lands() {
@@ -190,6 +193,21 @@ function trade() {
       close(); play(a, m);
     },
   });
+}
+// ---------- Tặng quà ----------
+const canGive = p => s && s.phase !== 'over' && !s.trade && s.players[p].money >= 0;
+function give(a, p) { if (busy || sent) return toast('Chờ một chút rồi tặng nhé.'); close(); play(a, p); if (mode === 'bot') later(() => heard(other(seat), 'Quà cho máy thật hả? Cảm ơn nha!')); }
+function gift() {
+  const m = me(), o = other(m), M = s.players[m].money, L = owned(s, m);
+  if (!canGive(m)) return toast(s.trade ? 'Trả lời xong lời đề nghị trao đổi đã nhé.' : s.phase === 'over' ? 'Ván đã kết thúc.' : 'Hãy trả nợ trước rồi mới tặng quà nhé.');
+  open('gift', `<h2>${mode === 'hot' ? esc(nm(m)) + ' tặng' : 'Tặng'} ${esc(nm(o))}</h2><h3>Tặng tiền (đang có ${xu(M)})</h3><div id="amts">${[50, 100, 200, 500].map(n => `<button data-do="amt:${n}" ${n > M ? 'disabled' : ''}>${n}</button>`).join('')}</div><form class="row" id="giftform"><input id="giftamt" type="number" inputmode="numeric" min="1" max="${M}" step="1" placeholder="Số khác" aria-label="Số tiền muốn tặng"><button class="big">Tặng tiền</button></form><h3>Sang tên nhà đất</h3><div class="list">${L.map(i => row(i, '', 'button', `data-do="land:${i}"`)).join('') || '<p>Chưa có mảnh đất nào để tặng.</p>'}</div>${CLOSE}`, {
+    amt: n => { $('giftamt').value = n; $('giftamt').focus(); }, land: i => giveLand(+i, m),
+  });
+  $('giftform').onsubmit = e => { e.preventDefault(); const amt = Number($('giftamt').value); if (!Number.isInteger(amt) || amt < 1) return toast('Nhập số tiền muốn tặng nhé.'); if (amt > s.players[m].money) return toast('Bạn không đủ tiền để tặng.'); give({ t: 'giftMoney', amt }, m); };
+}
+function giveLand(i, m) {
+  const d = s.props[i], t = TILES[i], o = other(m);
+  open('giveland', `<div class="top"><img alt="" src="${arts[i]}"><h2>Sang tên ${t.name} cho ${esc(nm(o))}?</h2></div><p>${d.lv ? `${LV[d.lv]} trên đất cũng thuộc về ${esc(nm(o))}. ` : ''}${d.m ? 'Ô này đang cầm cố, người nhận phải chuộc lại mới thu tiền được. ' : ''}Tặng rồi thì không tự lấy lại được.</p><div class="row"><button class="big" data-do="yes">Tặng luôn</button><button data-do="close">Để sau</button></div>`, { yes: () => give({ t: 'giftLand', i }, m) });
 }
 function showOffer() {
   const { from, give, get } = s.trade, side = x => `<div class="list">${x.tiles.map(i => row(i, '', 'div', '')).join('')}${x.money ? `<b>${xu(x.money)}</b>` : ''}${!x.tiles.length && !x.money ? '<p>Không có gì, chỉ có tấm lòng.</p>' : ''}</div>`;
@@ -244,7 +262,7 @@ function emote(p, i) {
 }
 function tray(on = $('tray').hidden) { $('tray').hidden = !on; $('b-icon').setAttribute('aria-expanded', on); layout(); }
 function menu() {
-  open('menu', `<h2>Cách chơi</h2><p>Gieo xúc xắc đi quanh đảo, mua đất, xây nhà rồi thu tiền thuê của người ấy. Dừng ở ô Cơ Hội hoặc Khí Vận thì chạm vào tụ bài trên bàn để bóc một lá. Đủ 2 ô cùng màu thì xây được Lâu đài. Gieo đôi được đi tiếp, ba lần đôi liên tiếp thì vào Góc Giận Dỗi.</p><p>Người hết tiền có thể được người kia giải cứu. Hết số vòng, ai nhiều tài sản hơn sẽ thắng.</p><p>Kéo để xoay bàn cờ, chụm hoặc lăn chuột để phóng to, chạm vào ô để xem giá.</p><button data-do="sound">Âm thanh: ${soundOn() ? 'đang bật' : 'đang tắt'}</button><button data-do="quit">Rời ván chơi</button>${CLOSE}`, {
+  open('menu', `<h2>Cách chơi</h2><p>Gieo xúc xắc đi quanh đảo, mua đất, xây nhà rồi thu tiền thuê của người ấy. Dừng ở ô Cơ Hội hoặc Khí Vận thì chạm vào tụ bài trên bàn để bóc một lá. Đủ 2 ô cùng màu thì xây được Lâu đài. Gieo đôi được đi tiếp, ba lần đôi liên tiếp thì vào Góc Giận Dỗi.</p><p>Bấm Tặng để tặng tiền hoặc sang tên nhà đất cho người ấy bất cứ lúc nào. Người hết tiền có thể được người kia giải cứu. Hết số vòng, ai nhiều tài sản hơn sẽ thắng.</p><p>Kéo để xoay bàn cờ, chụm hoặc lăn chuột để phóng to, chạm vào ô để xem giá.</p><button data-do="sound">Âm thanh: ${soundOn() ? 'đang bật' : 'đang tắt'}</button><button data-do="quit">Rời ván chơi</button>${CLOSE}`, {
     sound() { toggleSound(); menu(); },
     quit() { open('quit', `<h2>Rời ván này?</h2><p>${mode === 'net' ? 'Bạn sẽ không vào lại được phòng này.' : 'Ván đang chơi sẽ bị xoá.'}</p><div class="row"><button class="big" data-do="yes">Rời ván</button><button data-do="close">Ở lại</button></div>`, { yes: leave }); },
   });
@@ -309,7 +327,7 @@ async function boot() {
   const mine = store.get('ctp-me') ?? { name: '', av: 0 }; $('name').value = mine.name;
   $('avatars').insertAdjacentHTML('beforeend', AVATARS.map((n, i) => `<label for="av${i}"><input type="radio" name="av" id="av${i}" value="${i}" ${i === mine.av ? 'checked' : ''}><img alt="" src="${faces[i]}">${n}</label>`).join(''));
   world.setPlayers([{ av: 0 }, { av: 1 }]); world.pad(20, 20); world.onTile(i => { if (s) tile(i); });
-  $('b-land').onclick = lands; $('b-trade').onclick = trade; $('b-chat').onclick = () => chat(undefined, true); $('b-icon').onclick = () => tray();
+  $('b-land').onclick = lands; $('b-trade').onclick = trade; $('b-gift').onclick = gift; $('b-chat').onclick = () => chat(undefined, true); $('b-icon').onclick = () => tray();
   $('chatx').onclick = () => chat(false); $('t-msg').onclick = () => tab(false); $('t-log').onclick = () => tab(true);
   $('chatform').onsubmit = e => { e.preventDefault(); if (speak($('msg').value)) $('msg').value = ''; };
   $('tray').innerHTML = EMOTES.map((x, i) => `<button aria-label="Ném ${x.e}" data-i="${i}">${x.e}</button>`).join(''); $('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (b && s) toss(+b.dataset.i); };

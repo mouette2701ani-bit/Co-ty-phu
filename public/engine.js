@@ -115,6 +115,22 @@ export function act(s, p, a, rng = Math.random) {
     add('trade', { ok: a.t === 'accept' ? 1 : 0 });
     return ev;
   }
+  // Tặng tiền hoặc sang tên đất: ai cũng làm được, không cần tới lượt
+  if (a.t === 'giftMoney' || a.t === 'giftLand') {
+    const to = other(p), G = s.players[p];
+    if (G.money < 0) fail('Hãy trả nợ trước rồi mới tặng quà nhé.');
+    if (a.t === 'giftMoney') {
+      if (!Number.isInteger(a.amt) || a.amt < 1) fail('Số tiền không hợp lệ.');
+      if (a.amt > G.money) fail('Bạn không đủ tiền để tặng.');
+      pay(p, to, a.amt, 'Quà tặng');
+    } else {
+      const d = Object.hasOwn(s.props, a.i) && s.props[a.i];
+      if (!d || d.o !== p) fail('Ô này không phải của bạn.');
+      d.o = to; add('give', { p, to, i: Number(a.i), lv: d.lv, m: d.m });
+    }
+    if (s.phase === 'debt') settle();
+    return ev;
+  }
   if (s.phase === 'dare') {
     const amt = CARDS.love[s.dare].dare;
     if (p === s.turn && a.t === 'skip') pay(p, other(p), SKIP, 'Bỏ thử thách');

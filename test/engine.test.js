@@ -55,6 +55,23 @@ test('dừng ở ô bài thì phải tự bóc, bóc hết tụ thì xáo lại'
   act(q, 0, { t: 'draw' }); assert.equal(q.players[0].money, 1650); assert.throws(() => act(q, 0, { t: 'draw' }));
   q.phase = 'draw'; act(q, 0, { t: 'draw' }); assert.equal(q.decks.luck.length, 11);
 });
+test('tặng tiền và sang tên đất, kể cả khi chưa tới lượt', () => {
+  const s = mk(); s.props = { 27: { o: 1, lv: 4, m: 0 }, 5: { o: 0, lv: 0, m: 1 } };
+  act(s, 1, { t: 'giftMoney', amt: 300 }); assert.deepEqual(s.players.map(p => p.money), [1800, 1200]);
+  act(s, 1, { t: 'giftLand', i: 27 }); assert.deepEqual(s.props[27], { o: 0, lv: 4, m: 0 });
+  act(s, 0, { t: 'giftLand', i: 5 }); assert.deepEqual(s.props[5], { o: 1, lv: 0, m: 1 });
+  assert.equal(s.phase, 'roll'); assert.equal(s.turn, 0);
+  for (const amt of [0, -5, 1.5, 9999, '10', null, NaN]) assert.throws(() => act(s, 0, { t: 'giftMoney', amt }));
+  for (const i of [5, 99, 'toString', null]) assert.throws(() => act(s, 0, { t: 'giftLand', i }));
+  s.trade = { from: 0, to: 1, give: { tiles: [27], money: 0 }, get: { tiles: [], money: 0 } };
+  assert.throws(() => act(s, 0, { t: 'giftLand', i: 27 }));
+});
+test('tặng tiền giúp người đang nợ, người nợ thì không được tặng', () => {
+  const s = mk(); s.players[0].money = -100; s.phase = 'debt'; s.debtor = 0; s.props = { 1: { o: 0, lv: 0, m: 0 } };
+  assert.throws(() => act(s, 0, { t: 'giftLand', i: 1 }));
+  act(s, 1, { t: 'giftMoney', amt: 40 }); assert.equal(s.phase, 'debt');
+  act(s, 1, { t: 'giftMoney', amt: 60 }); assert.equal(s.phase, 'end'); assert.equal(s.players[0].money, 0);
+});
 test('không được đi sai lượt hoặc đụng ô không hợp lệ', () => {
   const s = mk(); assert.throws(() => act(s, 1, { t: 'roll' }));
   for (const i of [-1, 99, 'toString', null, {}]) assert.throws(() => act(s, 0, { t: 'build', i }));
