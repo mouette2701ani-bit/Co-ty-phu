@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cờ Tỷ Phú Tình Yêu</title>
+<meta name="claude:search" content="Trò chơi cờ tỷ phú 3D cho hai người, chủ đề du lịch Việt Nam: gieo xúc xắc, mua đất, xây nhà, trao đổi, làm thử thách dễ thương. Bàn cờ là hòn đảo hoạt hình nhiều màu với nhân vật thú nhỏ. Also known as: a two-player property trading board game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4fcbd0">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="board" aria-label="Bàn cờ 3D. Chạm vào một ô để xem chi tiết."></canvas>
+<div id="fly" aria-hidden="true"></div>
+
+<main id="lobby">
+  <h1>Cờ Tỷ Phú Tình Yêu</h1>
+  <p id="boot">Đang dựng hòn đảo…</p>
+  <form id="start" hidden>
+    <label for="name">Tên của bạn</label>
+    <input id="name" maxlength="14" autocomplete="nickname" placeholder="Ví dụ: Bé Mèo">
+    <fieldset id="avatars"><legend>Chọn nhân vật</legend></fieldset>
+    <div id="invited" hidden></div>
+    <div id="online">
+      <button type="submit" id="go" class="big">Tạo phòng chơi online</button>
+      <div class="row" id="joinrow"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="Mã phòng" aria-label="Mã phòng"><button type="button" id="join">Vào phòng</button></div>
+    </div>
+    <p id="offline" hidden>Đây là bản chơi thử trên một thiết bị. Muốn chơi online hai máy, hãy chạy game bằng server đi kèm.</p>
+    <div class="row"><button type="button" id="hot">Chung một máy</button><button type="button" id="bot">Chơi với máy</button></div>
+    <label for="rounds">Độ dài ván</label>
+    <select id="rounds"><option value="15">Nhanh: 15 vòng</option><option value="25" selected>Vừa: 25 vòng</option><option value="0">Đến khi có người phá sản</option></select>
+  </form>
+  <section id="waiting" hidden>
+    <p>Gửi link này cho người ấy</p>
+    <strong id="roomcode"></strong>
+    <button type="button" id="copy" class="big">Sao chép link mời</button>
+    <input id="link" readonly aria-label="Link mời">
+    <p>Ván chơi tự bắt đầu khi người ấy vào phòng.</p>
+    <button type="button" id="leave">Huỷ phòng</button>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <header><div class="who" id="p0"></div><div id="round"></div><div class="who" id="p1"></div></header>
+  <div id="net" role="status" hidden></div>
+  <footer>
+    <p id="say" aria-live="polite"></p>
+    <div id="acts"></div>
+    <nav><button id="b-land">Nhà đất</button><button id="b-trade">Trao đổi</button><button id="b-chat">Nhắn</button><button id="b-menu">Thêm</button></nav>
+  </footer>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="alert"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
