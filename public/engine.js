@@ -71,7 +71,7 @@ export function act(s, p, a, rng = Math.random) {
     } else if (t.k === 'tax') pay(s.turn, 'pot', t.price, t.name);
     else if (t.k === 'pot' && s.pot) { const n = s.pot; s.pot = 0; pay(null, s.turn, n, 'Mở Quỹ Hẹn Hò'); }
     else if (t.k === 'tojail') return toJail();
-    else if (t.k === 'luck' || t.k === 'love') return card(t.k);
+    else if (t.k === 'luck' || t.k === 'love') { s.phase = 'draw'; return; }
     settle();
   }
   function card(deck) {
@@ -86,8 +86,8 @@ export function act(s, p, a, rng = Math.random) {
     if (c.jail) return toJail();
     if (c.back) return walk(-c.back);
     if (c.to !== undefined) return walk((c.to - P.pos + N) % N || N);
-    if (c.m) c.m > 0 ? pay(null, me, c.m, 'Vận may') : pay(me, 'pot', -c.m, 'Vận xui');
-    if (c.x) c.x > 0 ? pay(other(me), me, c.x, 'Yêu thương') : pay(me, other(me), -c.x, 'Yêu thương');
+    if (c.m) c.m > 0 ? pay(null, me, c.m, 'Cơ hội') : pay(me, 'pot', -c.m, 'Cơ hội');
+    if (c.x) c.x > 0 ? pay(other(me), me, c.x, 'Khí vận') : pay(me, other(me), -c.x, 'Khí vận');
     if (c.both) { pay(null, me, c.both, 'Quỹ chung'); pay(null, other(me), c.both, 'Quỹ chung'); }
     if (c.free) P.free++;
     if (c.repair) {
@@ -168,6 +168,7 @@ export function act(s, p, a, rng = Math.random) {
       add('own', { p, i }); settle();
       break;
     }
+    case 'draw': if (s.phase !== 'draw') fail('Chưa được bóc bài.'); card(TILES[P.pos].k); break;
     case 'pass': if (s.phase !== 'buy') fail('Không thể bỏ qua.'); settle(); break;
     case 'build': {
       const d = mine();
@@ -241,6 +242,7 @@ export function botMove(s, p) {
     const free = mine.find(i => !s.props[i].lv && !s.props[i].m), built = mine.find(i => s.props[i].lv);
     return free !== undefined ? { t: 'mortgage', i: free } : built !== undefined ? { t: 'sell', i: built } : { t: 'giveup' };
   }
+  if (s.phase === 'draw') return { t: 'draw' };
   if (s.phase === 'buy') return { t: me.money >= t.price + 80 ? 'buy' : 'pass' };
   if (s.phase === 'roll' && me.jail) return me.free ? { t: 'bail', free: 1 } : me.money > 400 ? { t: 'bail' } : { t: 'roll' };
   if (s.phase === 'end') {

@@ -28,6 +28,8 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
 const send = (ws, m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const cast = (r, m) => r.seats.forEach(x => send(x.ws, m));
+// Không gửi thứ tự bài chưa bóc cho người chơi, chỉ gửi số lá còn lại
+const view = s => s && { ...s, decks: Object.fromEntries(Object.entries(s.decks).map(([k, d]) => [k, d.map(() => 0)])) };
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 function newCode() {
@@ -38,7 +40,7 @@ function newCode() {
 }
 function info(r) {
   r.seats.forEach((x, i) => send(x.ws, {
-    t: 'room', code: r.code, token: x.token, seat: i, s: r.s,
+    t: 'room', code: r.code, token: x.token, seat: i, s: view(r.s), chat: r.chat,
     players: r.seats.map(y => ({ name: y.name, av: y.av, on: y.ws?.readyState === 1 })),
   }));
 }
@@ -55,7 +57,7 @@ function handle(ws, m) {
   if (!r) {
     if (m.t === 'create') {
       if (rooms.size >= MAX_ROOMS) throw new Error('Server đang đầy, thử lại sau nhé.');
-      const room = { code: newCode(), seats: [], s: null, rounds: [15, 25, 0].includes(m.rounds) ? m.rounds : 25, at: Date.now() };
+      const room = { code: newCode(), seats: [], chat: [], s: null, rounds: [15, 25, 0].includes(m.rounds) ? m.rounds : 25, at: Date.now() };
       rooms.set(room.code, room); sit(ws, room, m); return info(room);
     }
     const room = rooms.get(clean(m.code, 8).toUpperCase());
@@ -77,12 +79,15 @@ function handle(ws, m) {
   if (m.t === 'act' && r.s) {
     if (m.a?.t === 'rematch') {
       if (r.s.phase !== 'over') throw new Error('Ván chưa kết thúc.');
-      r.s = newGame(r.seats, r.rounds, rng); return cast(r, { t: 'up', s: r.s, ev: [{ t: 'new' }] });
+      r.s = newGame(r.seats, r.rounds, rng); return cast(r, { t: 'up', s: view(r.s), ev: [{ t: 'new' }] });
     }
     const s = structuredClone(r.s), ev = act(s, ws.seat, m.a ?? {}, rng);
-    r.s = s; cast(r, { t: 'up', s, ev });
-  } else if (m.t === 'emote' && EMOTES[m.i]) cast(r, { t: 'emote', p: ws.seat, i: m.i });
-  else if (m.t === 'say') { const text = clean(m.text, 160); if (text) cast(r, { t: 'say', p: ws.seat, text }); }
+    r.s = s; cast(r, { t: 'up', s: view(s), ev });
+  } else if (m.t === 'emote' && EMOTES[m.i]) {
+    if (Date.now() - (ws.tossed ?? 0) < 120) return;
+    ws.tossed = Date.now(); cast(r, { t: 'emote', p: ws.seat, i: m.i });
+  }
+  else if (m.t === 'say') { const text = clean(m.text, 160); if (!text) return; r.chat.push({ p: ws.seat, text }); if (r.chat.length > 80) r.chat.shift(); cast(r, { t: 'say', p: ws.seat, text }); }
 }
 
 wss.on('connection', ws => {

@@ -7,28 +7,28 @@ export const GROUPS = ['#9b6a4f', '#4db6e8', '#f06ba8', '#ff9838', '#ef4b4b', '#
 export const TILES = [
   { k: 'go', name: 'Xuất Phát', art: 'heart' },
   land('Sa Pa', 0, 60, 'mountain'),
-  { k: 'love', name: 'Yêu Thương', art: 'letter' },
+  { k: 'love', name: 'Khí Vận', art: 'letter' },
   land('Hà Giang', 0, 80, 'pass'),
   station('Tàu Thống Nhất', 'train'),
   land('Hạ Long', 1, 100, 'bay'),
   land('Ninh Bình', 1, 120, 'river'),
   { k: 'jail', name: 'Góc Giận Dỗi', art: 'storm' },
   land('Phong Nha', 2, 140, 'cave'),
-  { k: 'luck', name: 'Vận May', art: 'clover' },
+  { k: 'luck', name: 'Cơ Hội', art: 'clover' },
   land('Huế', 2, 160, 'citadel'),
   station('Xe Máy Đôi', 'scooter'),
   land('Đà Nẵng', 3, 180, 'bridge'),
   land('Hội An', 3, 200, 'lantern'),
   { k: 'pot', name: 'Quỹ Hẹn Hò', art: 'pig' },
   land('Quy Nhơn', 4, 220, 'beach'),
-  { k: 'love', name: 'Yêu Thương', art: 'letter' },
+  { k: 'love', name: 'Khí Vận', art: 'letter' },
   land('Nha Trang', 4, 240, 'fish'),
   station('Khinh Khí Cầu', 'balloon'),
   land('Đà Lạt', 5, 260, 'flower'),
   land('Mũi Né', 5, 280, 'dune'),
   { k: 'tojail', name: 'Lỡ Lời!', art: 'oops' },
   land('Cần Thơ', 6, 300, 'market'),
-  { k: 'luck', name: 'Vận May', art: 'clover' },
+  { k: 'luck', name: 'Cơ Hội', art: 'clover' },
   land('Sài Gòn', 6, 320, 'city'),
   { k: 'tax', name: 'Tiền Trà Sữa', price: 100, art: 'tea' },
   land('Côn Đảo', 7, 350, 'turtle'),
@@ -71,4 +71,11 @@ export const CARDS = {
 
 export const AVATARS = ['Mèo', 'Thỏ', 'Gấu', 'Vịt', 'Ếch', 'Cáo'];
 export const COLORS = ['#ff4f6d', '#2f6df6'];
-export const EMOTES = ['😘', '❤️', '😂', '😭', '😡', '🥺', '🎉', '👀'];
+export const DECKS = { luck: 'Cơ Hội', love: 'Khí Vận' };
+// fx: hiệu ứng khi icon chạm vào người kia
+export const EMOTES = [
+  { e: '❤️', fx: 'love' }, { e: '😘', fx: 'love' }, { e: '🌹', fx: 'love' }, { e: '🧋', fx: 'love' },
+  { e: '🎁', fx: 'love' }, { e: '🎉', fx: 'love' }, { e: '😂', fx: 'hop' }, { e: '🥺', fx: 'hop' },
+  { e: '😭', fx: 'hop' }, { e: '😡', fx: 'hit' }, { e: '🍅', fx: 'hit' }, { e: '👊', fx: 'hit' },
+];
+export const QUICK = ['Nhớ bạn quá', 'Tới lượt kìa!', 'Tha cho em đi', 'Hên thôi nhé', 'Trả tiền đây!', 'Yêu nhất trên đời'];

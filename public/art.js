@@ -85,3 +85,13 @@ export function pipCanvas(n) {
   at.forEach(k => { c.beginPath(); c.arc(P[k % 3], P[Math.floor(k / 3)], n === 1 ? 20 : 13, 0, 7); c.fill(); });
   return cv;
 }
+// Mặt sau lá bài, chữ hướng về người chơi
+export function cardCanvas(deck, name) {
+  const cv = document.createElement('canvas'); cv.width = 300; cv.height = 400;
+  const c = cv.getContext('2d'), [bg, soft] = deck === 'luck' ? ['#2c9c58', '#e8f8d6'] : ['#e2365a', '#ffe1e9'];
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 300, 400); c.fillStyle = bg; c.beginPath(); c.roundRect(14, 14, 272, 372, 26); c.fill();
+  c.fillStyle = soft; c.beginPath(); c.arc(150, 156, 100, 0, 7); c.fill();
+  c.save(); c.translate(80, 86); c.scale(1.4, 1.4); ART(c)(deck === 'luck' ? 'clover' : 'letter'); c.restore();
+  c.fillStyle = '#fff'; c.font = '800 62px "Baloo 2", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, 150, 326);
+  return cv;
+}

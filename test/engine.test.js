@@ -46,6 +46,15 @@ test('nợ: người yêu giải cứu hoặc chịu thua', () => {
   const b = structuredClone(s); act(s, 1, { t: 'rescue' }); assert.equal(s.players[0].money, 0); assert.equal(s.phase, 'end');
   act(b, 0, { t: 'giveup' }); assert.equal(b.winner, 1);
 });
+test('dừng ở ô bài thì phải tự bóc, bóc hết tụ thì xáo lại', () => {
+  const s = mk(); act(s, 0, { t: 'roll' }, dice(1, 1)); assert.equal(s.phase, 'draw');
+  assert.throws(() => act(s, 0, { t: 'end' })); assert.throws(() => act(s, 1, { t: 'draw' }));
+  const ev = act(s, 0, { t: 'draw' }); assert.equal(ev[0].t, 'card'); assert.equal(ev[0].deck, 'love');
+  assert.equal(s.decks.love.length, 13); assert.notEqual(s.phase, 'draw');
+  const q = mk(); q.players[0].pos = 9; q.phase = 'draw'; q.decks.luck = [0];
+  act(q, 0, { t: 'draw' }); assert.equal(q.players[0].money, 1650); assert.throws(() => act(q, 0, { t: 'draw' }));
+  q.phase = 'draw'; act(q, 0, { t: 'draw' }); assert.equal(q.decks.luck.length, 11);
+});
 test('không được đi sai lượt hoặc đụng ô không hợp lệ', () => {
   const s = mk(); assert.throws(() => act(s, 1, { t: 'roll' }));
   for (const i of [-1, 99, 'toString', null, {}]) assert.throws(() => act(s, 0, { t: 'build', i }));
@@ -59,7 +68,7 @@ test('1000 ván máy đấu máy đều kết thúc và tiền không sai', () =
       assert.ok(n++ < 5000, 'ván bị kẹt ' + s.phase);
       const p = actor(s);
       act(s, p, s.phase === 'dare' ? { t: 'dareOk' } : botMove(s, p));
-      for (const q of [0, 1]) assert.ok(Number.isInteger(s.players[q].money) && (s.players[q].money >= 0 || ['debt', 'over'].includes(s.phase) || (['buy', 'dare'].includes(s.phase) && s.players[q].money >= -50)));
+      for (const q of [0, 1]) assert.ok(Number.isInteger(s.players[q].money) && (s.players[q].money >= 0 || ['debt', 'over'].includes(s.phase) || (['buy', 'dare', 'draw'].includes(s.phase) && s.players[q].money >= -50)));
       assert.ok(owned(s, 0).length + owned(s, 1).length <= 19);
     }
     if (s.why === 'broke') broke++; turns += s.round;

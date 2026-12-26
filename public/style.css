@@ -49,8 +49,8 @@ footer{pointer-events:auto;width:min(520px,100%);margin:0 auto;padding:10px 12px
 #say{text-align:center;font-weight:700;min-height:22px;text-wrap:balance}
 #acts{display:flex;gap:8px;min-height:52px}
 #acts button{flex:1 1 auto;padding:6px 10px}#acts .big{flex-grow:3}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-nav button{padding:4px;font-size:15px;box-shadow:none;background:#f7e8d6}
+nav{display:grid;grid-template-columns:repeat(5,auto);gap:6px}
+nav button{position:relative;padding:4px;font-size:15px;white-space:nowrap;box-shadow:none;background:#f7e8d6}
 
 #fly{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #fly>*{position:absolute;transform:translate(-50%,-100%);font-weight:800;animation:fly 1.7s ease-out forwards;white-space:nowrap}
@@ -75,10 +75,29 @@ dialog>div{display:grid;gap:12px}
 .prop input{width:24px;min-height:24px;flex:none;accent-color:var(--deep)}
 label.prop{background:#fff;border-radius:14px;margin:0;cursor:pointer}
 .sides{display:grid;gap:14px}
-.emos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.emos button{font-size:28px;padding:0;min-height:54px}
-.log{max-height:190px;overflow-y:auto;display:grid;gap:3px;font-size:15px;overflow-wrap:anywhere}
+nav button[aria-expanded=true]{background:var(--sun)}
+#unread{position:absolute;top:-7px;right:-3px;min-width:22px;border-radius:11px;background:var(--deep);color:#fff;font-size:13px;line-height:22px;padding:0 5px}
+#tray{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#tray button{font-size:27px;line-height:1;padding:0;box-shadow:none;background:#ffe1e9}
+#tray button:active{transform:scale(1.25)}
+#fly>.toss{animation:none;font-size:46px;line-height:1;transform:none;left:0;top:0}
+
+#chat{position:fixed;right:0;top:0;bottom:0;width:320px;background:var(--cream);display:flex;flex-direction:column;gap:8px;padding:10px;box-shadow:-6px 0 0 #3a234018}
+#tabs{display:flex;gap:6px}#tabs button{box-shadow:none;background:none;padding:4px 10px;font-size:15px;white-space:nowrap}#tabs [aria-pressed=true]{background:#ffe1e9}#chatx{margin-left:auto}
+#msgs,#history{flex:1;overflow-y:auto;overscroll-behavior:contain}
+#msgs{display:flex;flex-direction:column;gap:6px;padding:2px}
+#msgs>:first-child{margin-top:auto}
+#history{font-size:15px}#history div{padding:4px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.m{display:flex;gap:6px;align-items:flex-end;max-width:88%}.m img{width:32px;height:32px;border-radius:10px;flex:none;background:#ffd3da}.m.s1 img{background:#cfdeff}
+.m span{padding:6px 12px;border-radius:16px 16px 16px 4px;overflow-wrap:anywhere;background:#ffd3da}.m.s1 span{background:#d6e2ff}
+.m.mine{align-self:flex-end;flex-direction:row-reverse}.m.mine span{border-radius:16px 16px 4px 16px;background:var(--deep);color:#fff}.m.mine.s1 span{background:#1c50c4}
+.none{margin:auto;text-align:center;max-width:220px}
+#quick{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:none}#quick button{flex:none;font-size:14px;box-shadow:none;border:2px solid var(--line);padding:2px 12px}
+#chatform{display:flex;gap:6px}#chatform button{flex:none;min-height:46px;font-size:16px;box-shadow:none}
+@media(min-width:900px){.chatting #hud{right:320px}}
+@media(max-width:899px){#chat{left:0;width:auto;top:auto;height:min(54%,430px);bottom:var(--kb,0px);border-radius:26px 26px 0 0;box-shadow:0 -6px 0 #3a234018;max-width:560px;margin:0 auto}}
 #toast{position:fixed;left:50%;top:92px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:8px 18px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;font-weight:700;text-align:center}
 #toast.on{opacity:1}
-@media(max-width:520px){.who{grid-template-columns:40px 1fr;padding:4px 8px 4px 4px;flex:1 1 0}.who img{width:40px;height:40px;border-radius:12px}.who span{font-size:19px}#round{font-size:13px;padding:3px 7px}}
+@media(max-width:520px){nav{gap:4px}nav button{font-size:14px;padding:4px 5px}.who{grid-template-columns:40px 1fr;padding:4px 8px 4px 4px;flex:1 1 0}.who img{width:40px;height:40px;border-radius:12px}.who span{font-size:19px}#round{font-size:13px;padding:3px 7px}}
 @media(max-height:560px){footer{padding:6px 10px;gap:4px}#acts,button.big,button.sun{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#fly>*{animation-name:still}@keyframes still{0%,85%{opacity:1}100%{opacity:0}}button{transition:none}}

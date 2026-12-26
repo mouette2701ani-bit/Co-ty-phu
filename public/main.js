@@ -1,4 +1,4 @@
-import { TILES, CARDS, AVATARS, EMOTES, GROUPS } from './board.js';
+import { TILES, CARDS, AVATARS, EMOTES, GROUPS, DECKS, QUICK } from './board.js';
 import { newGame, act, botMove, actor, other, rent, rentAt, houseCost, maxLevel, loan, redeem, worth, owned, hasPair, BAIL, SKIP } from './engine.js';
 import { createScene } from './scene.js';
 import { artUrl } from './art.js';
@@ -50,7 +50,10 @@ function peers() {
   const down = mode === 'net' && ws?.readyState !== 1;
   $('net').hidden = !down && !(lost >= 0); $('net').textContent = down ? 'Mất mạng, đang kết nối lại…' : lost >= 0 ? `${nm(lost)} đang mất kết nối, chờ một chút nhé` : '';
 }
-function layout() { if (!$('hud').hidden) world.pad(78, document.querySelector('footer').offsetHeight + 4); }
+function layout() { if (!$('hud').hidden) {
+  const c = $('chat'), open = !c.hidden, foot = document.querySelector('footer').offsetHeight + 4;
+  world.pad(78, open && !wide() ? Math.max(foot, c.offsetHeight + 4) : foot, open && wide() ? 320 : 0);
+} }
 
 function render() {
   if (!s || busy) return;
@@ -77,7 +80,8 @@ function render() {
     const need = -s.players[A].money;
     if (mine) { say = `${mode === 'net' || mode === 'bot' ? 'Bạn' : who} thiếu ${xu(need)}. Bán nhà hoặc cầm cố để trả nhé.`; B('Xoay tiền', lands, 'big'); if (mode === 'hot' && s.players[other(A)].money >= need) B('Người ấy cứu', [{ t: 'rescue' }, other(A)], 'sun'); B('Chịu thua', { t: 'giveup' }); }
     else { say = `${who} đang thiếu ${xu(need)}.`; if (P.money >= need) B(`Giải cứu −${need}`, { t: 'rescue' }, 'sun'); }
-  } else if (!mine) say = `Tới lượt ${who}…`;
+  } else if (!mine) say = s.phase === 'draw' ? `${who} đang bóc bài ${DECKS[here.k]}…` : `Tới lượt ${who}…`;
+  else if (s.phase === 'draw') { say = `Chạm vào tụ bài ${DECKS[here.k]} trên bàn để bóc một lá!`; B(`Bóc bài ${DECKS[here.k]}`, { t: 'draw' }, 'big'); }
   else if (s.phase === 'roll') {
     if (P.jail) { say = `${nm(m)} đang bị giận. Gieo đôi để ra, hoặc làm hoà.`; B('Gieo', { t: 'roll' }, 'big'); B(`Quà làm hoà −${BAIL}`, { t: 'bail' }, 'sun', P.money < BAIL); if (P.free) B('Dùng vé', { t: 'bail', free: 1 }, 'sun'); }
     else { say = s.dbl ? 'Gieo đôi! Bạn được đi thêm lần nữa.' : mode === 'hot' ? `Tới lượt ${who}!` : 'Tới lượt bạn!'; B('Gieo xúc xắc', { t: 'roll' }, 'big'); }
@@ -90,6 +94,7 @@ function render() {
   }));
   $('b-trade').disabled = !mine || !['roll', 'end'].includes(s.phase) || !!s.trade;
   layout();
+  world.setPiles({ luck: s.decks.luck.length, love: s.decks.love.length }); world.deck(s.phase === 'draw' && !s.trade ? here.k : null);
   if (dlgKind === 'lands') lands();
   if (s.trade && mine && !(mode === 'bot') && dlgKind !== 'offer') showOffer(); else if (!s.trade && dlgKind === 'offer') close();
   clearTimeout(botTimer);
@@ -97,7 +102,7 @@ function render() {
 }
 
 // ---------- Diễn hoạt ----------
-function note(t) { log.push(t); if (log.length > 60) log.shift(); }
+function note(t) { log.push(t); if (log.length > 60) log.shift(); if (!$('history').hidden) drawLog(); }
 async function animate(e, id) {
   const pay = async () => {
     const { from, to, amt, why } = e;
@@ -114,9 +119,9 @@ async function animate(e, id) {
     case 'jump': e.jail ? sfx.sad() : sfx.love(); $('say').textContent = e.jail ? `${nm(e.p)} bị đưa vào Góc Giận Dỗi!` : `${nm(e.p)} được kéo lại gần!`; await world.jump(e.p, e.to); if (e.hug) world.burst(e.p); note(e.jail ? `${nm(e.p)} vào Góc Giận Dỗi` : `${nm(e.p)} được kéo tới ${TILES[e.to].name}`); await world.wait(400); break;
     case 'pay': await pay(); break;
     case 'card': {
-      const c = CARDS[e.deck][e.i]; sfx.card(); note(`${nm(e.p)} rút thẻ: ${c.text}`);
+      const c = CARDS[e.deck][e.i]; sfx.hop(); $('say').textContent = `${nm(e.p)} bóc bài ${DECKS[e.deck]}…`; const put = await world.draw(e.deck); put?.(); if (id !== epoch) return; sfx.card(); note(`${nm(e.p)} bóc ${DECKS[e.deck]}: ${c.text}`);
       let done; const seen = new Promise(r => { done = r; });
-      open('card', `<img alt="" src="${arts[TILES.findIndex(t => t.k === e.deck)]}"><h2>${e.deck === 'love' ? 'Thẻ Yêu Thương' : 'Thẻ Vận May'}</h2><p>${esc(c.text)}</p>${c.dare ? `<div>Làm được: +${c.dare} xu</div>` : ''}<button class="big" data-do="ok">Đã xem</button>`, { ok: close });
+      open('card', `<img alt="" src="${arts[TILES.findIndex(t => t.k === e.deck)]}"><h2>${DECKS[e.deck]}</h2><p>${esc(c.text)}</p>${c.dare ? `<div>Làm được: +${c.dare} xu</div>` : ''}<button class="big" data-do="ok">Đã xem</button>`, { ok: close });
       dlg.addEventListener('close', done, { once: true });
       await Promise.race([seen, new Promise(r => setTimeout(r, c.dare ? 7000 : 4500))]);
       if (id === epoch && dlgKind === 'card') close(); break;
@@ -142,7 +147,7 @@ async function pump() {
   if (id !== epoch) return;
   busy = false; sent = false; render(); if (s.phase === 'over' && dlgKind !== 'over') result();
 }
-function begin(state) { epoch++; busy = false; queue = []; sent = false; s = state; close(); names = names.length ? names : s.players; world.setPlayers(s.players); $('lobby').hidden = true; $('hud').hidden = false; world.idle(false); render(); if (s.phase === 'over') result(); }
+function begin(state) { epoch++; busy = false; queue = []; sent = false; s = state; close(); names = names.length ? names : s.players; world.setPlayers(s.players); $('lobby').hidden = true; $('hud').hidden = false; world.idle(false); unread = 0; badge(); chat(wide()); render(); if (s.phase === 'over') result(); }
 function play(a, p = me()) {
   if (busy || sent) return;
   if (mode === 'net') { if (ws?.readyState !== 1) return toast('Đang kết nối lại, chờ chút nhé.'); sent = true; return tx({ t: 'act', a }); }
@@ -154,7 +159,7 @@ function play(a, p = me()) {
 // ---------- Bảng thông tin ----------
 function tile(i) {
   const t = TILES[i], d = s?.props[i];
-  const info = { go: 'Mỗi lần đi qua hoặc dừng ở đây, nhận 200 xu.', jail: 'Ghé chơi thì không sao. Bị đưa vào đây thì phải gieo đôi, tặng quà làm hoà 50 xu hoặc dùng Vé Làm Hoà.', pot: `Tiền phạt và tiền trà sữa dồn vào đây. Ai dừng lại sẽ nhận hết. Đang có ${xu(s?.pot ?? 0)}.`, tojail: 'Nói lỡ lời rồi! Đi thẳng vào Góc Giận Dỗi.', tax: 'Đóng 100 xu tiền trà sữa vào Quỹ Hẹn Hò.', love: 'Rút một Thẻ Yêu Thương: có quà và có cả thử thách.', luck: 'Rút một Thẻ Vận May: hên xui!' }[t.k];
+  const info = { go: 'Mỗi lần đi qua hoặc dừng ở đây, nhận 200 xu.', jail: 'Ghé chơi thì không sao. Bị đưa vào đây thì phải gieo đôi, tặng quà làm hoà 50 xu hoặc dùng Vé Làm Hoà.', pot: `Tiền phạt và tiền trà sữa dồn vào đây. Ai dừng lại sẽ nhận hết. Đang có ${xu(s?.pot ?? 0)}.`, tojail: 'Nói lỡ lời rồi! Đi thẳng vào Góc Giận Dỗi.', tax: 'Đóng 100 xu tiền trà sữa vào Quỹ Hẹn Hò.', love: 'Dừng ở đây thì bóc một lá trong tụ bài Khí Vận: có quà và có cả thử thách cho hai đứa.', luck: 'Dừng ở đây thì bóc một lá trong tụ bài Cơ Hội: hên xui!' }[t.k];
   let body = info ? `<p>${info}</p>` : '', acts = '';
   if (t.price && t.k !== 'tax') {
     if (d) body += `<p>Chủ nhà: <b>${esc(nm(d.o))}</b>${d.m ? ', đang cầm cố nên không thu tiền' : `, tiền thuê hiện tại ${xu(rent(s, i))}`}</p>`; else body += `<p>Chưa có chủ, giá ${xu(t.price)}</p>`;
@@ -190,14 +195,56 @@ function showOffer() {
   const { from, give, get } = s.trade, side = x => `<div class="list">${x.tiles.map(i => row(i, '', 'div', '')).join('')}${x.money ? `<b>${xu(x.money)}</b>` : ''}${!x.tiles.length && !x.money ? '<p>Không có gì, chỉ có tấm lòng.</p>' : ''}</div>`;
   open('offer', `<h2>${esc(nm(from))} đề nghị</h2><h3>Bạn nhận được</h3>${side(give)}<h3>Bạn đưa lại</h3>${side(get)}<div class="row"><button class="big" data-do="yes">Đồng ý</button><button data-do="no">Từ chối</button></div>`, { yes: () => { close(); play({ t: 'accept' }); }, no: () => { close(); play({ t: 'decline' }); } });
 }
-function chat() {
-  const net = mode === 'net';
-  open('chat', `<h2>${net ? 'Nhắn cho ' + esc(nm(other(seat))) : 'Biểu cảm'}</h2><div class="emos">${EMOTES.map((e, i) => `<button data-do="emo:${i}">${e}</button>`).join('')}</div>${net ? '<form class="row" id="chatform"><input id="msg" maxlength="160" autocomplete="off" placeholder="Viết gì đó ngọt ngào" aria-label="Tin nhắn"><button class="big" style="flex:none">Gửi</button></form>' : ''}<h3>Nhật ký</h3><div class="log">${log.slice().reverse().map(x => `<div>${esc(x)}</div>`).join('') || 'Chưa có gì.'}</div>${CLOSE}`, { emo: i => { close(); net ? tx({ t: 'emote', i: +i }) : emote(me(), +i); } });
-  if (net) $('chatform').onsubmit = e => { e.preventDefault(); const text = $('msg').value.trim(); if (text) tx({ t: 'say', text }); close(); };
+const wide = () => innerWidth >= 900;
+let msgs = [], unread = 0;
+function badge() { $('unread').hidden = !unread; $('unread').textContent = unread > 9 ? '9+' : unread; }
+function drawMsgs() {
+  const box = $('msgs'), mine = mode === 'hot' ? 0 : seat;
+  box.replaceChildren(...msgs.map(({ p, text }) => { const d = document.createElement('div'), i = new Image(), x = document.createElement('span'); d.className = `m s${p}` + (p === mine ? ' mine' : ''); i.alt = nm(p); i.src = faces[names[p].av]; x.textContent = text; d.append(i, x); return d; }));
+  if (!msgs.length) box.innerHTML = '<p class="none">Chưa có tin nào. Mở lời trước đi!</p>';
+  box.scrollTop = box.scrollHeight;
 }
-function emote(p, i) { fly(p, 'emote', EMOTES[i]); if (i < 2) { world.burst(p, 10); sfx.love(); } else sfx.hop(); }
+function drawLog() { $('history').replaceChildren(...log.slice().reverse().map(x => { const d = document.createElement('div'); d.textContent = x; return d; })); }
+function tab(isLog) { $('t-msg').setAttribute('aria-pressed', !isLog); $('t-log').setAttribute('aria-pressed', isLog); $('msgs').hidden = $('quick').hidden = $('chatform').hidden = isLog; $('history').hidden = !isLog; isLog ? drawLog() : drawMsgs(); }
+function chat(on = $('chat').hidden, focus = false) {
+  $('chat').hidden = !on; document.body.classList.toggle('chatting', on); $('b-chat').setAttribute('aria-expanded', on);
+  if (on) { unread = 0; badge(); tab(false); if (focus && wide()) $('msg').focus(); }
+  layout();
+}
+function heard(p, text) {
+  msgs.push({ p, text }); if (msgs.length > 80) msgs.shift();
+  if ($('chat').hidden) { if (p !== seat) { unread++; badge(); } } else drawMsgs();
+  fly(p, 'bubble', text); sfx.card();
+}
+const BOT = ['Hihi, tập trung chơi đi!', 'Máy cũng quý bạn lắm.', 'Đừng dụ, máy không giảm tiền thuê đâu.', 'Ván này máy thắng chắc!', 'Để dành câu đó cho người ấy nhé.', 'Bíp bíp, tim máy rung rinh.'];
+const later = f => { const id = epoch; setTimeout(() => { if (id === epoch && s) f(); }, 1100 + Math.random() * 700); };
+function speak(text) {
+  text = text.trim(); if (!text) return true;
+  if (mode === 'net') { if (ws?.readyState !== 1) { toast('Đang kết nối lại, chờ chút nhé.'); return false; } tx({ t: 'say', text }); return true; }
+  heard(me(), text); if (mode === 'bot') later(() => heard(other(seat), BOT[Math.floor(Math.random() * BOT.length)]));
+  return true;
+}
+let tossed = 0;
+function toss(i) {
+  if (Date.now() - tossed < 160) return; tossed = Date.now();
+  if (mode === 'net') return tx({ t: 'emote', i });
+  emote(me(), i); if (mode === 'bot' && Math.random() < .6) later(() => emote(other(seat), EMOTES[i].fx === 'hit' ? 10 : Math.floor(Math.random() * 8)));
+}
+// Icon bay theo hình vòng cung từ người ném sang người kia
+function emote(p, i) {
+  const { e, fx } = EMOTES[i], [x0, y0] = world.screen(p), [x1, y1] = world.screen(other(p)), d = document.createElement('div'), id = epoch;
+  d.className = 'toss'; d.textContent = e; $('fly').append(d);
+  const near = Math.hypot(x1 - x0, y1 - y0) < 90, up = near ? 130 : 90 + Math.abs(x1 - x0) * .25, at = (x, y, z, r) => `translate(${x - 26}px,${y - 26}px) scale(${z}) rotate(${r}deg)`;
+  const path = Array.from({ length: 13 }, (_, k) => { const u = k / 12; return { transform: at(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * up, .6 + u * .6, fx === 'hit' ? u * 540 : Math.sin(u * 9) * 18) }; });
+  const end = path.at(-1).transform; sfx.hop();
+  d.animate(path, { duration: 720, easing: 'linear', fill: 'forwards' }).finished.then(() => {
+    if (id === epoch && s) { world.react(other(p), fx === 'hit'); if (fx === 'love') { world.burst(other(p), 10); sfx.love(); } else if (fx === 'hit') sfx.lose(); else sfx.hop(); }
+    return d.animate([{ transform: end, opacity: 1 }, { transform: at(x1, y1 - 18, 1.7, 0), opacity: 1, offset: .35 }, { transform: at(x1, y1 - 34, 1.4, 0), opacity: 0 }], { duration: 750, fill: 'forwards' }).finished;
+  }).finally(() => d.remove());
+}
+function tray(on = $('tray').hidden) { $('tray').hidden = !on; $('b-icon').setAttribute('aria-expanded', on); layout(); }
 function menu() {
-  open('menu', `<h2>Cách chơi</h2><p>Gieo xúc xắc đi quanh đảo, mua đất, xây nhà rồi thu tiền thuê của người ấy. Đủ 2 ô cùng màu thì xây được Lâu đài. Gieo đôi được đi tiếp, ba lần đôi liên tiếp thì vào Góc Giận Dỗi.</p><p>Người hết tiền có thể được người kia giải cứu. Hết số vòng, ai nhiều tài sản hơn sẽ thắng.</p><p>Kéo để xoay bàn cờ, chụm hoặc lăn chuột để phóng to, chạm vào ô để xem giá.</p><button data-do="sound">Âm thanh: ${soundOn() ? 'đang bật' : 'đang tắt'}</button><button data-do="quit">Rời ván chơi</button>${CLOSE}`, {
+  open('menu', `<h2>Cách chơi</h2><p>Gieo xúc xắc đi quanh đảo, mua đất, xây nhà rồi thu tiền thuê của người ấy. Dừng ở ô Cơ Hội hoặc Khí Vận thì chạm vào tụ bài trên bàn để bóc một lá. Đủ 2 ô cùng màu thì xây được Lâu đài. Gieo đôi được đi tiếp, ba lần đôi liên tiếp thì vào Góc Giận Dỗi.</p><p>Người hết tiền có thể được người kia giải cứu. Hết số vòng, ai nhiều tài sản hơn sẽ thắng.</p><p>Kéo để xoay bàn cờ, chụm hoặc lăn chuột để phóng to, chạm vào ô để xem giá.</p><button data-do="sound">Âm thanh: ${soundOn() ? 'đang bật' : 'đang tắt'}</button><button data-do="quit">Rời ván chơi</button>${CLOSE}`, {
     sound() { toggleSound(); menu(); },
     quit() { open('quit', `<h2>Rời ván này?</h2><p>${mode === 'net' ? 'Bạn sẽ không vào lại được phòng này.' : 'Ván đang chơi sẽ bị xoá.'}</p><div class="row"><button class="big" data-do="yes">Rời ván</button><button data-do="close">Ở lại</button></div>`, { yes: leave }); },
   });
@@ -213,12 +260,12 @@ function result() {
 function leave() {
   epoch++; clearTimeout(botTimer); session = null; store.set('ctp-net', null); store.set('ctp-local', null); mode = null;
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
-  s = null; names = []; queue = []; busy = false; log = []; close(); $('hud').hidden = true; $('waiting').hidden = true; $('start').hidden = $('lobby').hidden = false; world.setPlayers([{ av: 0 }, { av: 1 }]); TILES.forEach((_, i) => world.setProp(i)); world.mark(null); world.focus(null); world.active(-1); world.pad(20, 20); world.idle(true);
+  s = null; names = []; queue = []; busy = false; log = []; msgs = []; close(); chat(false); tray(false); world.deck(null); $('hud').hidden = true; $('waiting').hidden = true; $('start').hidden = $('lobby').hidden = false; world.setPlayers([{ av: 0 }, { av: 1 }]); TILES.forEach((_, i) => world.setProp(i)); world.mark(null); world.focus(null); world.active(-1); world.pad(20, 20); world.idle(true);
 }
 const picked = () => { const p = { name: $('name').value.trim(), av: +document.querySelector('[name=av]:checked').value }; store.set('ctp-me', p); return { ...p, name: p.name || AVATARS[p.av] }; };
 function local(m, players) {
   const a = picked(), av = a.av === 0 ? 1 : 0;
-  mode = m; seat = 0; names = []; log = [];
+  mode = m; seat = 0; names = []; log = []; msgs = [];
   const st = newGame(players ?? [a, { name: m === 'bot' ? `Máy ${AVATARS[av]}` : AVATARS[av], av }], +$('rounds').value);
   store.set('ctp-local', { mode, s: st }); TILES.forEach((_, i) => world.setProp(i)); begin(st);
 }
@@ -238,14 +285,14 @@ setInterval(() => tx({ t: 'ping' }), 25000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tx({ t: 'ping' }); });
 function receive(m) {
   if (m.t === 'room') {
-    session = { code: m.code, token: m.token }; store.set('ctp-net', session); seat = m.seat; names = m.players;
+    session = { code: m.code, token: m.token }; store.set('ctp-net', session); seat = m.seat; names = m.players; msgs = m.chat ?? [];
     try { history.replaceState(null, '', location.pathname + '?room=' + m.code); } catch {}
     if (m.s) return begin(m.s);
     $('start').hidden = true; $('waiting').hidden = false; $('roomcode').textContent = m.code; $('link').value = location.origin + location.pathname + '?room=' + m.code;
   } else if (m.t === 'up') { queue.push(m); pump(); }
   else if (m.t === 'peer') { if (names[m.p]) names[m.p].on = m.on; if (s) { bars(s.players.map(p => p.money)); peers(); } }
-  else if (m.t === 'emote') emote(m.p, m.i);
-  else if (m.t === 'say') { note(`${nm(m.p)}: ${m.text}`); fly(m.p, 'bubble', m.text); sfx.card(); }
+  else if (m.t === 'emote') { if (s) emote(m.p, m.i); }
+  else if (m.t === 'say') heard(m.p, m.text);
   else if (m.t === 'gone') { toast('Phòng cũ đã đóng.'); leave(); history.replaceState(null, '', location.pathname); invite(); }
   else if (m.t === 'replaced') { session = null; toast('Ván này đang mở ở một tab khác.'); }
   else if (m.t === 'err') { sent = false; toast(m.msg); if (!session) { ws.onclose = null; ws.close(); ws = null; } }
@@ -262,7 +309,13 @@ async function boot() {
   const mine = store.get('ctp-me') ?? { name: '', av: 0 }; $('name').value = mine.name;
   $('avatars').insertAdjacentHTML('beforeend', AVATARS.map((n, i) => `<label for="av${i}"><input type="radio" name="av" id="av${i}" value="${i}" ${i === mine.av ? 'checked' : ''}><img alt="" src="${faces[i]}">${n}</label>`).join(''));
   world.setPlayers([{ av: 0 }, { av: 1 }]); world.pad(20, 20); world.onTile(i => { if (s) tile(i); });
-  $('b-land').onclick = lands; $('b-trade').onclick = trade; $('b-chat').onclick = chat; $('b-menu').onclick = menu;
+  $('b-land').onclick = lands; $('b-trade').onclick = trade; $('b-chat').onclick = () => chat(undefined, true); $('b-icon').onclick = () => tray();
+  $('chatx').onclick = () => chat(false); $('t-msg').onclick = () => tab(false); $('t-log').onclick = () => tab(true);
+  $('chatform').onsubmit = e => { e.preventDefault(); if (speak($('msg').value)) $('msg').value = ''; };
+  $('tray').innerHTML = EMOTES.map((x, i) => `<button aria-label="Ném ${x.e}" data-i="${i}">${x.e}</button>`).join(''); $('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (b && s) toss(+b.dataset.i); };
+  $('quick').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join(''); $('quick').onclick = e => { if (e.target.closest('button')) speak(e.target.textContent); };
+  world.onDeck(k => { if (!s || busy) return; const at = TILES[s.players[s.turn].pos].k; if (s.phase === 'draw' && actor(s) === me() && at === k) play({ t: 'draw' }); else toast(`Tụ bài ${DECKS[k]}: dừng ở ô ${DECKS[k]} mới được bóc.`); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px')); $('b-menu').onclick = menu;
   $('hot').onclick = () => local('hot'); $('bot').onclick = () => local('bot'); $('leave').onclick = () => { leave(); history.replaceState(null, '', location.pathname); invite(); };
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('link').value); toast('Đã sao chép link!'); } catch { $('link').select(); toast('Hãy giữ vào link để sao chép.'); } };
   $('start').onsubmit = e => { e.preventDefault(); if ($('online').hidden) return local('hot'); if (ws) return; const code = invite(); connect(code ? { t: 'join', code, ...picked(), name: $('name').value } : { t: 'create', rounds: +$('rounds').value, ...picked(), name: $('name').value }); };

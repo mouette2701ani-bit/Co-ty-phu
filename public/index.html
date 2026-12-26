@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cờ Tỷ Phú Tình Yêu</title>
-<meta name="claude:search" content="Trò chơi cờ tỷ phú 3D cho hai người, chủ đề du lịch Việt Nam: gieo xúc xắc, mua đất, xây nhà, trao đổi, làm thử thách dễ thương. Bàn cờ là hòn đảo hoạt hình nhiều màu với nhân vật thú nhỏ. Also known as: a two-player property trading board game.">
+<meta name="claude:search" content="Trò chơi cờ tỷ phú 3D cho hai người, chủ đề du lịch Việt Nam: gieo xúc xắc, mua đất, xây nhà, trao đổi, bóc bài Cơ Hội và Khí Vận, làm thử thách, chat và ném icon cho nhau. Bàn cờ là hòn đảo hoạt hình nhiều màu với nhân vật thú nhỏ. Also known as: a two-player property trading board game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#4fcbd0">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,9 +48,17 @@
   <footer>
     <p id="say" aria-live="polite"></p>
     <div id="acts"></div>
-    <nav><button id="b-land">Nhà đất</button><button id="b-trade">Trao đổi</button><button id="b-chat">Nhắn</button><button id="b-menu">Thêm</button></nav>
+    <div id="tray" hidden aria-label="Chọn icon để ném sang người ấy"></div>
+    <nav><button id="b-land">Nhà đất</button><button id="b-trade">Trao đổi</button><button id="b-icon" aria-expanded="false">Thả icon</button><button id="b-chat" aria-expanded="false">Chat<b id="unread" hidden></b></button><button id="b-menu">Thêm</button></nav>
   </footer>
 </div>
+<aside id="chat" aria-label="Trò chuyện" hidden>
+  <div id="tabs"><button id="t-msg" aria-pressed="true">Trò chuyện</button><button id="t-log" aria-pressed="false">Nhật ký ván</button><button id="chatx" aria-label="Đóng khung chat">Đóng</button></div>
+  <div id="msgs" role="log"></div>
+  <div id="history" hidden></div>
+  <div id="quick"></div>
+  <form id="chatform"><input id="msg" maxlength="160" autocomplete="off" placeholder="Nhắn gì đó…" aria-label="Tin nhắn"><button class="big">Gửi</button></form>
+</aside>
 <dialog id="dlg"></dialog>
 <div id="toast" role="alert"></div>
 <script type="module" src="main.js"></script>

@@ -1,7 +1,7 @@
 // Cảnh 3D: hòn đảo, bàn cờ, nhân vật, xúc xắc, nhà cửa và camera.
 import * as T from 'three';
-import { TILES, GROUPS, COLORS, AVATARS } from './board.js';
-import { tileCanvas, pipCanvas } from './art.js';
+import { TILES, COLORS, AVATARS, CARDS, DECKS } from './board.js';
+import { tileCanvas, pipCanvas, cardCanvas } from './art.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mat = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .75, ...o });
@@ -97,9 +97,26 @@ export function createScene(canvas) {
   const heartGeo = new T.ExtrudeGeometry(shape, { depth: .1, bevelEnabled: true, bevelSize: .06, bevelThickness: .04, bevelSegments: 3, curveSegments: 24 });
   add(S, heartGeo, '#ff9db4', 0, .1, .35, [1.2, 1.2, 1], [-Math.PI / 2, 0, 0]); add(S, heartGeo, '#ffd6df', 0, .16, .33, [1.05, 1.05, 1], [-Math.PI / 2, 0, 0]);
   const tree = (x, z, s, k) => { add(S, CYL, '#9a6236', x, .09 + .15 * s, z, [.05 * s, .3 * s, .05 * s]); if (k) for (const j of [0, 1, 2]) add(S, CONE, ['#2f9e6b', '#3cb57a', '#55c98d'][j], x, .09 + (.42 + j * .2) * s, z, [(.32 - j * .07) * s, .34 * s, (.32 - j * .07) * s]); else { add(S, BALL, '#ff8fb0', x, .09 + .5 * s, z, [.3 * s, .28 * s, .3 * s]); add(S, BALL, '#ffb3c8', x - .14 * s, .09 + .62 * s, z + .08 * s, [.19 * s, .17 * s, .19 * s]); } };
-  [[-2.6, -2.5, 1.2, 1], [-2.1, -2.7, .9, 1], [-2.7, -1.9, .85, 1], [2.6, -2.55, 1.2, 0], [2.05, -2.7, .85, 0], [2.7, -1.9, .9, 0], [-2.65, 2.6, .9, 0], [2.65, 2.6, .9, 1], [2.2, 2.7, .65, 1]].forEach(q => tree(...q));
+  [[-2.6, -2.5, 1.2, 1], [-2.1, -2.7, .9, 1], [-2.7, -1.9, .85, 1], [2.6, -2.55, 1.2, 0], [2.05, -2.7, .85, 0], [2.7, -1.9, .9, 0], [-2.65, 2.6, .9, 0], [2.65, 2.6, .8, 1]].forEach(q => tree(...q));
   for (const [x, z, r] of [[-.75, -2.35, .75], [.35, -2.5, 1], [1.2, -2.4, .6]]) { add(S, CONE, '#69a98d', x, .09 + r * .6, z, [r * .75, r * 1.2, r * .5]); add(S, CONE, '#ffffff', x, .09 + r * 1.055, z, [r * .19, r * .3, r * .13]); }
-  for (let k = 0; k < 26; k++) { const a = k * 2.4, r = 2.35 + (k % 5) * .13, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > -1.5) add(S, BALL, ['#ff4f6d', '#ffcf33', '#ffffff', '#a86be8'][k % 4], x, .13, z, [.05, .05, .05]); }
+  for (let k = 0; k < 26; k++) { const a = k * 2.4, r = 2.35 + (k % 5) * .13, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > -1.5 && z < .8) add(S, BALL, ['#ff4f6d', '#ffcf33', '#ffffff', '#a86be8'][k % 4], x, .13, z, [.05, .05, .05]); }
+  // Hai tụ bài
+  const piles = {}; let hot = null;
+  for (const [k, x] of [['luck', -2.15], ['love', 2.15]]) {
+    const g = new T.Group(), tex = new T.CanvasTexture(cardCanvas(k, DECKS[k])), edge = mat('#fff6ea'), pad = add(g, BOX, '#fffaf0', 0, 0, 0, [1.12, .05, 1.42]);
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const mats = [edge, edge, mat('#ffffff', { map: tex }), edge, edge, edge], pile = add(g, BOX, edge, 0, .2, 0, [.93, .34, 1.24]), fly = add(g, BOX, edge, 0, .3, 0, [.93, .02, 1.24]);
+    pile.material = fly.material = mats; fly.visible = false; pile.userData.deck = pad.userData.deck = k;
+    const ring = new T.Mesh(BOX, new T.MeshBasicMaterial({ color: '#ffcf33' })); ring.scale.set(1.3, .04, 1.6); ring.visible = false; g.add(ring);
+    g.position.set(x, .11, 1.75); g.rotation.y = x < 0 ? .14 : -.14; S.add(g); piles[k] = { g, pile, pad, fly, ring, h: .34 };
+  }
+  const setPiles = n => { for (const k in piles) { const q = piles[k], left = n[k] || CARDS[k].length; q.h = .05 + .3 * left / CARDS[k].length; q.pile.scale.y = q.h; q.pile.position.y = .025 + q.h / 2; } };
+  async function draw(k) {
+    const { g, fly, h } = piles[k], y0 = .04 + h; fly.visible = true; focus = null; hot = null;
+    await tween(650, t => { const u = ease(t); fly.position.set(-g.position.x * u, y0 + u * 3, -u * .9); fly.rotation.set(u * .55, Math.sin(t * Math.PI) * .4, u * Math.PI * 2); fly.scale.set(.93 * (1 + u * .7), .02, 1.24 * (1 + u * .7)); });
+    await tween(260, () => {});
+    return () => { fly.visible = false; };
+  }
   const balloon = new T.Group(); S.add(balloon);
   for (let k = 0; k < 8; k++) add(balloon, new T.SphereGeometry(.7, 6, 18, k * Math.PI / 4, Math.PI / 4), k % 2 ? '#ffcf33' : '#ff4f6d', 0, 1, 0, [1, 1.12, 1]);
   add(balloon, BOX, '#9a6236', 0, -.12, 0, [.28, .22, .28]); for (const x of [-.12, .12]) for (const z of [-.12, .12]) add(balloon, CYL, '#33203a', x * 1.5, .16, z * 1.5, [.012, .42, .012]);
@@ -136,6 +153,9 @@ export function createScene(canvas) {
     const g = tok[p], a = g.position.clone(), [x, z] = spot(p, i), B = g.userData.body; pos[p] = i; focus = p;
     await tween(ms, k => { g.position.set(a.x + (x - a.x) * k, .14 + Math.sin(k * Math.PI) * h, a.z + (z - a.z) * k); const q = Math.sin(k * Math.PI); B.scale.set(1 - q * .12, 1 + q * .22, 1 - q * .12); g.rotation.y = Math.max(-.7, Math.min(.7, (x - a.x) * .7)) * q; });
   }
+  // Phản ứng khi bị ném icon trúng
+  let shake = [0, 0];
+  const react = (p, hit) => { shake[p] = performance.now() + (hit ? 550 : 420); tok[p].userData.hit = hit; };
   async function jump(p, i) { const g = tok[p]; focus = p; await tween(300, k => { g.position.y = .14 + ease(k) * 2.5; g.rotation.y = k * 6.28; }); const [x, z] = spot(p, i), a = g.position.clone(); pos[p] = i; await tween(500, k => g.position.set(a.x + (x - a.x) * ease(k), a.y + Math.sin(k * Math.PI) * .5, a.z + (z - a.z) * ease(k))); await tween(260, k => { g.position.y = 2.64 - 2.5 * k * k; }); g.rotation.y = 0; }
 
   // Cờ và nhà
@@ -160,21 +180,21 @@ export function createScene(canvas) {
   }
 
   // Camera
-  let az = 0, zoom = 1, W = 1, H = 1, pad = [90, 150], idle = true;
+  let az = 0, zoom = 1, W = 1, H = 1, pad = [90, 150, 0], idle = true;
   const look = new T.Vector3(), eye = { d: 24, el: .95, az: 0 };
   function size() { W = innerWidth; H = innerHeight; R.setPixelRatio(Math.min(2, devicePixelRatio)); R.setSize(W, H, false); cam.aspect = W / H; }
   addEventListener('resize', size); size();
   function camera(dt, now) {
     const free = Math.max(200, H - pad[0] - pad[1]), tan = Math.tan(cam.fov * Math.PI / 360);
-    const el = W < H ? 1.08 : .9, need = Math.max(5.1 / (tan * cam.aspect) + 3.3, (4.75 * Math.sin(el) + .9) / (tan * free / H) + 1.5);
+    const el = W - pad[2] < H ? 1.08 : .9, need = Math.max(5.1 / (tan * cam.aspect * (W - pad[2]) / W) + 3.3, (4.75 * Math.sin(el) + .9) / (tan * free / H) + 1.5);
     const on = focus !== null && tok[focus], z = on ? (W < H ? .6 : .74) : 1, g = calm ? 1 : 1 - Math.exp(-dt * 4);
     const tx = on ? tok[focus].position.x * .8 : 0, tz = on ? tok[focus].position.z * .8 : 0;
     look.x += (tx - look.x) * g; look.z += (tz - look.z) * g;
     eye.d += (need * z / zoom - eye.d) * g; eye.el += (el - eye.el) * g; eye.az += ((idle && !calm ? Math.sin(now / 9000) * .35 : az) - eye.az) * g;
     cam.position.set(look.x + Math.sin(eye.az) * Math.cos(eye.el) * eye.d, Math.sin(eye.el) * eye.d, look.z + Math.cos(eye.az) * Math.cos(eye.el) * eye.d);
-    cam.lookAt(look.x, 0, look.z); cam.setViewOffset(W, H, 0, (pad[1] - pad[0]) / 2, W, H); cam.updateProjectionMatrix();
+    cam.lookAt(look.x, 0, look.z); cam.setViewOffset(W, H, pad[2] / 2, (pad[1] - pad[0]) / 2, W, H); cam.updateProjectionMatrix();
   }
-  const ptr = new Map(); let moved = 0, pinch = 0, onTile = () => {};
+  const ptr = new Map(); let moved = 0, pinch = 0, onTile = () => {}, onDeck = () => {};
   canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; });
   canvas.addEventListener('pointermove', e => {
     const o = ptr.get(e.pointerId); if (!o) return;
@@ -183,7 +203,7 @@ export function createScene(canvas) {
     if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = Math.max(1, Math.min(2.2, zoom * d / pinch)); pinch = d; moved = 99; }
   });
   const ray = new T.Raycaster();
-  const up = e => { const had = ptr.delete(e.pointerId); pinch = 0; if (e.type !== 'pointerup' || !had || moved > 8 || idle) return; ray.setFromCamera(new T.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), cam); const hit = ray.intersectObjects(tiles)[0]; if (hit) onTile(hit.object.userData.tile); };
+  const up = e => { const had = ptr.delete(e.pointerId); pinch = 0; if (e.type !== 'pointerup' || !had || moved > 8 || idle) return; ray.setFromCamera(new T.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), cam); const hit = ray.intersectObjects([...tiles, ...Object.values(piles).flatMap(q => [q.pile, q.pad])])[0]; if (hit?.object.userData.deck) onDeck(hit.object.userData.deck); else if (hit) onTile(hit.object.userData.tile); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(1, Math.min(2.2, zoom * Math.exp(-e.deltaY * .0012))); }, { passive: false });
 
@@ -195,9 +215,10 @@ export function createScene(canvas) {
     if (!calm) {
       balloon.position.set(-5.7 + Math.sin(now / 5000) * .3, 1.6 + Math.sin(now / 1700) * .15, -4.6 + Math.cos(now / 6000) * .3); balloon.rotation.y = now / 6000;
       clouds.forEach((c, k) => { c.position.x += Math.sin(now / 4000 + k) * dt * .12; });
+      for (const k in piles) { const q = piles[k], on = hot === k; q.g.position.y = .11 + (on ? Math.abs(Math.sin(now / 260)) * .16 : 0); }
       foam.forEach((m, k) => m.scale.setScalar(1 + Math.sin(now / 1400 + k) * .012));
       const a = now / 14000; boat.position.set(Math.cos(a) * 9.6, -.66 + Math.sin(now / 600) * .03, Math.sin(a) * 9.6); boat.rotation.y = -a - Math.PI / 2;
-      tok.forEach((t, p) => { const B = t.userData.body, k = active === p ? 1 : .3; if (focus !== p) { const q = Math.abs(Math.sin(now / 330 + p)); B.position.y = q * .1 * k; B.scale.set(1, 1 + Math.sin(now / 330 + p) * .02, 1); } else B.position.y = 0; });
+      tok.forEach((t, p) => { const B = t.userData.body, k = active === p ? 1 : .3; if (focus !== p) { const q = Math.abs(Math.sin(now / 330 + p)); B.position.y = q * .1 * k; B.scale.set(1, 1 + Math.sin(now / 330 + p) * .02, 1); } else B.position.y = 0; const left = shake[p] - now; B.rotation.z = left > 0 && t.userData.hit ? Math.sin(left / 32) * left / 1100 : 0; if (left > 0 && !t.userData.hit) B.position.y += Math.sin(left / 420 * Math.PI) * .4; });
     } else balloon.position.set(-5.7, 1.6, -4.6);
     for (let k = hearts.length; k--;) { const m = hearts[k], u = m.userData; u.life -= dt; u.v[1] -= dt * 3; m.position.x += u.v[0] * dt; m.position.y += u.v[1] * dt; m.position.z += u.v[2] * dt; m.rotation.y += dt * 4; if (u.life < 0) { S.remove(m); m.material.dispose(); hearts.splice(k, 1); } }
     camera(dt, now); R.render(S, cam);
@@ -209,9 +230,10 @@ export function createScene(canvas) {
     rt.dispose(); rt.forceContextLoss(); return out;
   }
   return {
-    setPlayers, put, roll, jump, setProp, burst, screen, portraits, onTile: f => { onTile = f; },
+    setPlayers, put, roll, jump, setProp, burst, screen, portraits, onTile: f => { onTile = f; }, onDeck: f => { onDeck = f; }, setPiles, draw, react,
+    deck: k => { hot = k; for (const q in piles) piles[q].ring.visible = q === k; },
     async walk(p, path, tick) { for (const i of path) { await hop(p, i, path.length > 8 ? 170 : 230); tick(); } tok[p].userData.body.scale.set(1, 1, 1); },
-    focus: p => { focus = p; }, active: p => { active = p; }, idle: x => { idle = x; az = 0; zoom = 1; }, pad: (a, b) => { pad = [a, b]; },
+    focus: p => { focus = p; }, active: p => { active = p; }, idle: x => { idle = x; az = 0; zoom = 1; }, pad: (a, b, c = 0) => { pad = [a, b, c]; },
     mark(i) { HL.visible = i !== null; if (i === null) return; const s = sideOf(i), [x, z] = tilePos(i); HL.position.set(x, .16, z); HL.scale.set(s < 0 || s % 2 ? 1.46 : .96, 1, s < 0 || s % 2 === 0 ? 1.46 : .96); },
     wait: ms => tween(ms, () => {}),
   };

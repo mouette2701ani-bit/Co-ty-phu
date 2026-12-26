@@ -26,7 +26,7 @@ Phòng chơi nằm trong bộ nhớ server: server khởi động lại (hoặc 
 
 ## Sửa cho riêng hai đứa
 
-- `public/board.js`: địa danh, giá, thẻ bài và thử thách. Giữ 28 ô, mỗi màu 2 ô, để `npm test` vẫn qua.
+- `public/board.js`: địa danh, giá, tụ bài Cơ Hội và Khí Vận, thử thách, icon ném nhau, câu chat nhanh. Giữ 28 ô, mỗi màu 2 ô, để `npm test` vẫn qua.
 - `public/engine.js`: luật chơi (tiền ban đầu, tiền qua Xuất Phát, tiền thuê).
 - `public/scene.js`: nhân vật, nhà cửa, hòn đảo. `public/art.js`: hình trên từng ô.
 
