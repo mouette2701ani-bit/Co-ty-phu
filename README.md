@@ -1,6 +1,6 @@
 # Cờ Tỷ Phú Tình Yêu
 
-Cờ tỷ phú 3D cho hai người, chủ đề du lịch Việt Nam. Một người tạo phòng, gửi link, người kia bấm vào là chơi.
+Cờ tỷ phú 3D cho hai người, có 5 phòng chơi: Việt Nam, Trung Hoa, Nhật Bản, Mỹ, Nga. Một người tạo phòng, gửi link, người kia bấm vào là chơi.
 
 ## Chạy trên máy
 
@@ -24,11 +24,15 @@ Mở http://localhost:3000. Hai máy cùng Wi-Fi: máy kia mở `http://<IP máy
 
 Phòng chơi nằm trong bộ nhớ server: server khởi động lại (hoặc gói miễn phí ngủ khi không ai mở game) thì ván đang dở sẽ mất. Rớt mạng hay tải lại trang thì tự vào lại được.
 
+Chụp ảnh và ghi âm cần địa chỉ `https` (Render có sẵn) hoặc `localhost`. Ảnh và ghi âm chỉ nằm trong RAM của server và mất khi phòng đóng.
+
 ## Sửa cho riêng hai đứa
 
 - `public/board.js`: địa danh, giá, tụ bài Cơ Hội và Khí Vận, thử thách, icon ném nhau, câu chat nhanh. Giữ 28 ô, mỗi màu 2 ô, để `npm test` vẫn qua.
+- `public/maps.js`: tên địa danh và màu sắc của từng phòng chơi. `public/places.js`: kiểu nhà và phong cảnh từng nước.
+- `public/wardrobe.js`: danh sách trang phục. `public/characters.js`: hình 3D của nhân vật và quần áo.
 - `public/engine.js`: luật chơi (tiền ban đầu, tiền qua Xuất Phát, tiền thuê).
-- `public/scene.js`: nhân vật, nhà cửa, hòn đảo. `public/art.js`: hình trên từng ô.
+- `public/scene.js`: bàn cờ, camera, đại pháo, B-52. `public/art.js`: hình trên từng ô.
 
 ## Kiểm thử
 

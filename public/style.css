@@ -21,7 +21,8 @@ h1{margin:0;font-size:clamp(38px,8vw,60px);font-weight:800;line-height:1.05;text
 #start,#waiting{width:min(400px,100%);background:var(--cream);border-radius:26px;padding:18px;display:grid;gap:10px;box-shadow:0 8px 0 #3a234026}
 #online{display:grid;gap:10px}
 label,legend{font-weight:700;padding:0;margin-bottom:-6px}
-fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#maps{grid-template-columns:repeat(5,1fr)}
 legend{margin-bottom:4px}
 fieldset label{margin:0;cursor:pointer;text-align:center;font-size:14px}
 fieldset input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}
@@ -53,6 +54,19 @@ nav{display:grid;grid-template-columns:repeat(6,auto);gap:6px}
 nav button{position:relative;padding:4px;font-size:15px;white-space:nowrap;box-shadow:none;background:#f7e8d6}
 
 #amts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#amts button{padding:4px}
+
+/* tủ đồ */
+.wear{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center}#host{background:var(--sun);border-radius:22px;aspect-ratio:1;overflow:hidden}#model{width:100%;height:100%;display:block}.col{display:grid;gap:8px;margin-top:8px}
+#ctabs{display:flex;flex-wrap:wrap;gap:6px}#ctabs button{box-shadow:none;background:#f7e8d6;padding:4px 12px;font-size:15px;min-height:40px}#ctabs [aria-pressed=true]{background:var(--ink);color:#fff}
+#cbody{display:grid;gap:10px}.sw{display:flex;flex-wrap:wrap;gap:6px}.sw span{width:100%;font-weight:700;font-size:15px;margin-bottom:-4px}.sw button{width:32px;min-height:32px;padding:0;border-radius:50%;border:2px solid var(--line);box-shadow:none}.sw [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.items{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.item{padding:4px;font-size:14px;line-height:1.2;box-shadow:none;border:3px solid transparent}.item img{width:100%;aspect-ratio:1;display:block;border-radius:12px;background:#ffe1e9;margin-bottom:3px}.item[aria-pressed=true]{border-color:var(--deep)}
+/* ảnh và ghi âm */
+.shot{position:relative;background:var(--ink);border-radius:20px;overflow:hidden;aspect-ratio:1;display:grid;place-items:center}.shot video,.shot img{width:100%;height:100%;object-fit:cover;grid-area:1/1}.shot video{transform:scaleX(-1)}#count{grid-area:1/1;z-index:1;font-size:110px;line-height:1;color:#fff;text-shadow:0 4px 0 var(--deep)}
+.mic{height:150px;display:grid;place-items:center}.mic>*{grid-area:1/1}#level{width:92px;height:92px;border-radius:50%;background:#ffd3da}.live #level{background:#ff9db0}#sec{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;z-index:1}audio{width:100%}
+.ico{padding:0 9px;background:#ffe1e9}.ico svg{width:24px;height:24px;display:block;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.m .pic{padding:0;border:0;background:none;box-shadow:none;border-radius:14px;overflow:hidden}.m .pic img{width:190px;height:auto;border-radius:14px;display:block}.m audio{width:220px;height:44px}
+.bubble img{width:130px;display:block;border-radius:10px}
+.whole{width:100%;border-radius:16px;display:block}
 
 #fly{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #fly>*{position:absolute;transform:translate(-50%,-100%);font-weight:800;animation:fly 1.7s ease-out forwards;white-space:nowrap}
@@ -95,7 +109,7 @@ nav button[aria-expanded=true]{background:var(--sun)}
 .m.mine{align-self:flex-end;flex-direction:row-reverse}.m.mine span{border-radius:16px 16px 4px 16px;background:var(--deep);color:#fff}.m.mine.s1 span{background:#1c50c4}
 .none{margin:auto;text-align:center;max-width:220px}
 #quick{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:none}#quick button{flex:none;font-size:14px;box-shadow:none;border:2px solid var(--line);padding:2px 12px}
-#chatform{display:flex;gap:6px}#chatform button{flex:none;min-height:46px;font-size:16px;box-shadow:none}
+#chatform{display:flex;gap:6px}#chatform .ico{padding:0 9px}#chatform button{flex:none;min-height:46px;font-size:16px;box-shadow:none}
 @media(min-width:900px){.chatting #hud{right:320px}}
 @media(max-width:899px){#chat{left:0;width:auto;top:auto;height:min(54%,430px);bottom:var(--kb,0px);border-radius:26px 26px 0 0;box-shadow:0 -6px 0 #3a234018;max-width:560px;margin:0 auto}}
 #toast{position:fixed;left:50%;top:92px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:8px 18px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;font-weight:700;text-align:center}

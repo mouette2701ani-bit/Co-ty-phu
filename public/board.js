@@ -43,8 +43,8 @@ export const CARDS = {
     { text: 'Được thưởng cuối năm. Nhận 200 xu.', m: 200 },
     { text: 'Đi chơi quên giờ, trễ bus nên phải gọi xe. Trả 60 xu.', m: -60 },
     { text: 'Đặt nhầm vé máy bay. Trả 100 xu.', m: -100 },
-    { text: 'Săn được vé 0 đồng tới Phú Quốc!', to: 27 },
-    { text: 'Rủ nhau lên Đà Lạt trốn nóng.', to: 19 },
+    { text: 'Săn được vé 0 đồng tới {to}!', to: 27 },
+    { text: 'Rủ nhau tới {to} trốn việc.', to: 19 },
     { text: 'Nhớ nhà quá, quay về Xuất Phát.', to: 0 },
     { text: 'Quên ví ở quán cà phê. Lùi lại 3 ô.', back: 3 },
     { text: 'Quên ngày kỷ niệm! Vào Góc Giận Dỗi ngay.', jail: 1 },
@@ -58,11 +58,11 @@ export const CARDS = {
     { text: 'Người ấy tha lỗi trước cho bạn. Nhận một Vé Làm Hoà.', free: 1 },
     { text: 'Quỹ chung của hai đứa có lãi. Mỗi người nhận 100 xu.', both: 100 },
     { text: 'Kể ba điều bạn thích nhất ở người ấy.', dare: 120 },
-    { text: 'Hát một câu tặng người ấy (gửi voice cũng được).', dare: 150 },
-    { text: 'Gửi một tấm selfie làm mặt xấu nhất có thể.', dare: 120 },
+    { text: 'Hát một câu tặng người ấy (bấm nút ghi âm để gửi).', dare: 150, cap: 'voice' },
+    { text: 'Gửi một tấm selfie làm mặt xấu nhất có thể.', dare: 120, cap: 'photo' },
     { text: 'Kể lại lần đầu hai đứa gặp nhau, theo góc nhìn của bạn.', dare: 120 },
     { text: 'Đoán món người ấy đang thèm nhất. Đoán đúng mới tính!', dare: 100 },
-    { text: 'Nói "nhớ em/nhớ anh" bằng ba giọng khác nhau.', dare: 130 },
+    { text: 'Nói "nhớ em/nhớ anh" bằng ba giọng khác nhau.', dare: 130, cap: 'voice' },
     { text: 'Đặt một biệt danh mới cho người ấy, dùng tới hết ván.', dare: 100 },
     { text: 'Lên kế hoạch buổi hẹn tiếp theo trong 30 giây.', dare: 150 },
     { text: 'Bắt chước một thói quen dễ thương của người ấy.', dare: 120 },
@@ -70,6 +70,8 @@ export const CARDS = {
 };
 
 export const AVATARS = ['Mèo', 'Thỏ', 'Gấu', 'Vịt', 'Ếch', 'Cáo'];
+export const HUMAN = AVATARS.length; // av = HUMAN: nhân vật người, quần áo nằm trong look
+export const LEVELS = ['Đất trống', 'Căn nhà', 'Nhà phố', 'Biệt thự', 'Lâu đài'];
 export const COLORS = ['#ff4f6d', '#2f6df6'];
 export const DECKS = { luck: 'Cơ Hội', love: 'Khí Vận' };
 // fx: hiệu ứng khi icon chạm vào người kia

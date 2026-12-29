@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cờ Tỷ Phú Tình Yêu</title>
-<meta name="claude:search" content="Trò chơi cờ tỷ phú 3D cho hai người, chủ đề du lịch Việt Nam: gieo xúc xắc, mua đất, xây nhà, trao đổi, bóc bài Cơ Hội và Khí Vận, làm thử thách, chat và ném icon cho nhau. Bàn cờ là hòn đảo hoạt hình nhiều màu với nhân vật thú nhỏ. Also known as: a two-player property trading board game.">
+<meta name="claude:search" content="Trò chơi cờ tỷ phú 3D cho hai người, có 5 phòng chơi Việt Nam, Trung Hoa, Nhật Bản, Mỹ, Nga: gieo xúc xắc, mua đất, xây nhà, trao đổi, bóc bài Cơ Hội và Khí Vận, làm thử thách, chat và ném icon cho nhau. Bàn cờ là hòn đảo hoạt hình nhiều màu với nhân vật thú nhỏ hoặc người thay được trang phục; chat được bằng ảnh và ghi âm. Also known as: a two-player property trading board game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#4fcbd0">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,6 +22,8 @@
     <label for="name">Tên của bạn</label>
     <input id="name" maxlength="14" autocomplete="nickname" placeholder="Ví dụ: Bé Mèo">
     <fieldset id="avatars"><legend>Chọn nhân vật</legend></fieldset>
+    <button type="button" id="dress" class="sun" hidden>Chọn trang phục</button>
+    <fieldset id="maps"><legend>Chọn phòng chơi</legend></fieldset>
     <div id="invited" hidden></div>
     <div id="online">
       <button type="submit" id="go" class="big">Tạo phòng chơi online</button>
@@ -57,7 +59,7 @@
   <div id="msgs" role="log"></div>
   <div id="history" hidden></div>
   <div id="quick"></div>
-  <form id="chatform"><input id="msg" maxlength="160" autocomplete="off" placeholder="Nhắn gì đó…" aria-label="Tin nhắn"><button class="big">Gửi</button></form>
+  <form id="chatform"><button type="button" id="b-photo" class="ico" aria-label="Chụp ảnh gửi người ấy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.5L9 4.5h6L16.500 7H20a1.500 1.500 0 0 1 1.500 1.500v9A1.500 1.500 0 0 1 20 19H4a1.500 1.500 0 0 1-1.500-1.500v-9A1.500 1.500 0 0 1 4 7Z"/><circle cx="12" cy="13" r="3.600"/></svg></button><button type="button" id="b-voice" class="ico" aria-label="Ghi âm gửi người ấy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><input id="msg" maxlength="160" autocomplete="off" placeholder="Nhắn gì đó…" aria-label="Tin nhắn"><button class="big">Gửi</button></form>
 </aside>
 <dialog id="dlg"></dialog>
 <div id="toast" role="alert"></div>

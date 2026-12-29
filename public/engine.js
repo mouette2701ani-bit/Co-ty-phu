@@ -1,5 +1,6 @@
 // Luật chơi thuần tuý: không DOM, không mạng. Dùng chung cho server và trình duyệt.
 import { TILES, CARDS } from './board.js';
+import { place } from './maps.js';
 
 export const START = 1500, SALARY = 200, BAIL = 50, MAX_LV = 4, SKIP = 50;
 const N = TILES.length, JAIL = TILES.findIndex(t => t.k === 'jail');
@@ -26,11 +27,11 @@ export const worth = (s, p) => s.players[p].money + owned(s, p).reduce((a, i) =>
 // Người đang được chờ hành động
 export const actor = s => s.trade ? s.trade.to : s.phase === 'dare' ? other(s.turn) : s.phase === 'debt' ? s.debtor : s.turn;
 
-export function newGame(players, rounds = 0, rng = Math.random) {
+export function newGame(players, rounds = 0, rng = Math.random, map = 'vn') {
   const first = rng() < 0.5 ? 0 : 1;
   return {
-    players: players.map(p => ({ name: p.name, av: p.av, money: START, pos: 0, jail: 0, free: 0 })),
-    turn: first, first, phase: 'roll', dbl: 0, round: 1, rounds, pot: 0, props: {}, decks: { luck: [], love: [] },
+    players: players.map(p => ({ name: p.name, av: p.av, look: p.look, money: START, pos: 0, jail: 0, free: 0 })),
+    map, turn: first, first, phase: 'roll', dbl: 0, round: 1, rounds, pot: 0, props: {}, decks: { luck: [], love: [] },
     trade: null, dare: null, debtor: null, winner: null,
   };
 }
@@ -39,12 +40,13 @@ export function act(s, p, a, rng = Math.random) {
   const ev = [];
   const add = (t, x = {}) => ev.push({ t, ...x, money: s.players.map(q => q.money) });
   const P = s.players[s.turn];
+  const nameOf = i => place(s.map, i).name;
   const die = () => 1 + Math.floor(rng() * 6);
 
-  function pay(from, to, amt, why) {
+  function pay(from, to, amt, why, fine) {
     if (from !== null) s.players[from].money -= amt;
     if (to === 'pot') s.pot += amt; else if (to !== null) s.players[to].money += amt;
-    add('pay', { from, to, amt, why });
+    add('pay', { from, to, amt, why, ...(fine && { fine }) }); // fine: bị phạt, ăn đại pháo
   }
   function settle() {
     for (const q of [s.turn, other(s.turn)]) if (s.players[q].money < 0) { s.phase = 'debt'; s.debtor = q; return; }
@@ -67,8 +69,8 @@ export function act(s, p, a, rng = Math.random) {
     const i = P.pos, t = TILES[i], d = s.props[i];
     if (t.price && t.k !== 'tax') {
       if (!d) { s.phase = 'buy'; return; }
-      if (d.o !== s.turn && rent(s, i)) pay(s.turn, d.o, rent(s, i), 'Tiền thuê ' + t.name);
-    } else if (t.k === 'tax') pay(s.turn, 'pot', t.price, t.name);
+      if (d.o !== s.turn && rent(s, i)) pay(s.turn, d.o, rent(s, i), 'Tiền thuê ' + nameOf(i), 1);
+    } else if (t.k === 'tax') pay(s.turn, 'pot', t.price, nameOf(i), 1);
     else if (t.k === 'pot' && s.pot) { const n = s.pot; s.pot = 0; pay(null, s.turn, n, 'Mở Quỹ Hẹn Hò'); }
     else if (t.k === 'tojail') return toJail();
     else if (t.k === 'luck' || t.k === 'love') { s.phase = 'draw'; return; }
@@ -86,20 +88,21 @@ export function act(s, p, a, rng = Math.random) {
     if (c.jail) return toJail();
     if (c.back) return walk(-c.back);
     if (c.to !== undefined) return walk((c.to - P.pos + N) % N || N);
-    if (c.m) c.m > 0 ? pay(null, me, c.m, 'Cơ hội') : pay(me, 'pot', -c.m, 'Cơ hội');
-    if (c.x) c.x > 0 ? pay(other(me), me, c.x, 'Khí vận') : pay(me, other(me), -c.x, 'Khí vận');
+    if (c.m) c.m > 0 ? pay(null, me, c.m, 'Cơ hội') : pay(me, 'pot', -c.m, 'Cơ hội', 1);
+    if (c.x) c.x > 0 ? pay(other(me), me, c.x, 'Khí vận', 1) : pay(me, other(me), -c.x, 'Khí vận', 1);
     if (c.both) { pay(null, me, c.both, 'Quỹ chung'); pay(null, other(me), c.both, 'Quỹ chung'); }
     if (c.free) P.free++;
     if (c.repair) {
       const n = owned(s, me).reduce((x, j) => x + s.props[j].lv, 0) * c.repair;
-      if (n) pay(me, 'pot', n, 'Sửa nhà');
+      if (n) pay(me, 'pot', n, 'Sửa nhà', 1);
     }
     if (c.hug) { const q = s.players[other(me)]; q.pos = P.pos; q.jail = 0; add('jump', { p: other(me), to: P.pos, hug: 1 }); }
     settle();
   }
-  function over(winner, why) { s.phase = 'over'; s.winner = winner; s.why = why; s.trade = null; add('over', { winner }); }
+  function over(winner, why) { s.phase = 'over'; s.winner = winner; s.why = why; s.trade = null; add('over', { winner, why }); }
 
   if (s.phase === 'over') fail('Ván đã kết thúc.');
+  if (a.t === 'giveup') { over(other(p), s.players[p].money < 0 ? 'broke' : 'giveup'); return ev; }
 
   if (s.trade) {
     const { from, to, give, get } = s.trade;
@@ -133,7 +136,7 @@ export function act(s, p, a, rng = Math.random) {
   }
   if (s.phase === 'dare') {
     const amt = CARDS.love[s.dare].dare;
-    if (p === s.turn && a.t === 'skip') pay(p, other(p), SKIP, 'Bỏ thử thách');
+    if (p === s.turn && a.t === 'skip') pay(p, other(p), SKIP, 'Bỏ thử thách', 1);
     else if (p !== s.turn && a.t === 'dareOk') pay(null, s.turn, amt, 'Hoàn thành thử thách');
     else if (p !== s.turn && a.t === 'dareNo') add('dareNo');
     else fail('Đang chờ thử thách.');
@@ -180,7 +183,7 @@ export function act(s, p, a, rng = Math.random) {
       const i = P.pos;
       if (P.money < TILES[i].price) fail('Không đủ tiền. Thử cầm cố hoặc bán bớt nhà nhé.');
       s.props[i] = { o: p, lv: 0, m: 0 };
-      pay(p, null, TILES[i].price, 'Mua ' + TILES[i].name);
+      pay(p, null, TILES[i].price, 'Mua ' + nameOf(i));
       add('own', { p, i }); settle();
       break;
     }
@@ -192,7 +195,7 @@ export function act(s, p, a, rng = Math.random) {
       if (TILES[a.i].k !== 'land' || d.m) fail('Không xây được ở đây.');
       if (d.lv >= maxLevel(s, a.i)) fail(d.lv >= MAX_LV ? 'Đã là lâu đài rồi.' : 'Cần đủ cặp màu để xây tiếp.');
       if (Q.money < houseCost(a.i)) fail('Không đủ tiền.');
-      d.lv++; pay(p, null, houseCost(a.i), 'Xây ở ' + TILES[a.i].name); add('build', { p, i: a.i, lv: d.lv });
+      d.lv++; pay(p, null, houseCost(a.i), 'Xây ở ' + nameOf(a.i)); add('build', { p, i: a.i, lv: d.lv });
       break;
     }
     case 'sell': {
@@ -205,7 +208,7 @@ export function act(s, p, a, rng = Math.random) {
     case 'mortgage': {
       const d = mine();
       if (d.lv || d.m) fail(d.m ? 'Ô này đã cầm cố.' : 'Hãy bán hết nhà trước.');
-      d.m = 1; pay(null, p, loan(a.i), 'Cầm cố ' + TILES[a.i].name);
+      d.m = 1; pay(null, p, loan(a.i), 'Cầm cố ' + nameOf(a.i));
       if (debt) settle();
       break;
     }
@@ -213,7 +216,7 @@ export function act(s, p, a, rng = Math.random) {
       const d = mine();
       if (!d.m || debt) fail('Không chuộc được.');
       if (Q.money < redeem(a.i)) fail('Không đủ tiền.');
-      d.m = 0; pay(p, null, redeem(a.i), 'Chuộc ' + TILES[a.i].name);
+      d.m = 0; pay(p, null, redeem(a.i), 'Chuộc ' + nameOf(a.i));
       break;
     }
     case 'offer': {
@@ -229,7 +232,6 @@ export function act(s, p, a, rng = Math.random) {
       s.trade = { from: p, to: other(p), give, get }; add('offer', { p });
       break;
     }
-    case 'giveup': if (!debt) fail('Bạn vẫn còn tiền mà!'); over(other(p), 'broke'); break;
     case 'end': {
       if (s.phase !== 'end') fail('Chưa thể kết thúc lượt.');
       s.turn = other(s.turn); s.dbl = 0; s.phase = 'roll';

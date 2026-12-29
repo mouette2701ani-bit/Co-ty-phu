@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, botMove, actor, rent, owned, other } from '../public/engine.js';
 import { TILES } from '../public/board.js';
+import { MAPS, place } from '../public/maps.js';
+import { cleanLook } from '../public/wardrobe.js';
 
 const mk = (rounds = 0) => { const s = newGame([{ name: 'A', av: 0 }, { name: 'B', av: 1 }], rounds, () => 0); return s; };
 const dice = (...d) => { const q = d.map(x => (x - 1) / 6 + 0.01); return () => q.shift() ?? 0; };
@@ -54,6 +56,22 @@ test('dừng ở ô bài thì phải tự bóc, bóc hết tụ thì xáo lại'
   const q = mk(); q.players[0].pos = 9; q.phase = 'draw'; q.decks.luck = [0];
   act(q, 0, { t: 'draw' }); assert.equal(q.players[0].money, 1650); assert.throws(() => act(q, 0, { t: 'draw' }));
   q.phase = 'draw'; act(q, 0, { t: 'draw' }); assert.equal(q.decks.luck.length, 11);
+});
+test('mỗi phòng chơi có đủ tên riêng cho mọi ô đất, không trùng nhau', () => {
+  for (const [k, m] of Object.entries(MAPS)) {
+    const names = TILES.flatMap((t, i) => (t.k === 'land' || t.k === 'station' ? [place(k, i).name] : []));
+    assert.equal(new Set(names).size, 19, k); if (k !== 'vn') assert.equal(Object.keys(m.at).length, 20, k);
+  }
+  const s = newGame([{ name: 'A', av: 0 }, { name: 'B', av: 1 }], 0, () => 0, 'jp'); act(s, 0, { t: 'roll' }, dice(1, 2));
+  assert.equal(act(s, 0, { t: 'buy' })[0].why, 'Mua Hakodate');
+});
+test('chỉ khoản phạt mới bị đại pháo, mua đất và tặng quà thì không', () => {
+  const s = mk(); act(s, 0, { t: 'roll' }, dice(1, 2)); assert.ok(!act(s, 0, { t: 'buy' }).some(e => e.fine)); act(s, 0, { t: 'end' });
+  assert.ok(act(s, 1, { t: 'roll' }, dice(1, 2)).some(e => e.fine && e.from === 1)); assert.ok(!act(s, 0, { t: 'giftMoney', amt: 5 }).some(e => e.fine));
+});
+test('đầu hàng bất cứ lúc nào; quần áo bậy bạ bị thay bằng mặc định', () => {
+  const s = mk(); const ev = act(s, 1, { t: 'giveup' }); assert.equal(s.winner, 0); assert.equal(ev.at(-1).why, 'giveup'); assert.throws(() => act(s, 0, { t: 'giveup' }));
+  const l = cleanLook({ g: 1, hat: 999, top: '<b>', acc: 63, x: 1 }); assert.equal(l.g, 1); assert.equal(l.hat, 7); assert.equal(l.top, 5); assert.equal(l.acc, 63); assert.ok(!('x' in l)); cleanLook(null);
 });
 test('tặng tiền và sang tên đất, kể cả khi chưa tới lượt', () => {
   const s = mk(); s.props = { 27: { o: 1, lv: 4, m: 0 }, 5: { o: 0, lv: 0, m: 1 } };
