@@ -71,7 +71,7 @@ test('chỉ khoản phạt mới bị đại pháo, mua đất và tặng quà t
 });
 test('đầu hàng bất cứ lúc nào; quần áo bậy bạ bị thay bằng mặc định', () => {
   const s = mk(); const ev = act(s, 1, { t: 'giveup' }); assert.equal(s.winner, 0); assert.equal(ev.at(-1).why, 'giveup'); assert.throws(() => act(s, 0, { t: 'giveup' }));
-  const l = cleanLook({ g: 1, hat: 999, top: '<b>', acc: 63, x: 1 }); assert.equal(l.g, 1); assert.equal(l.hat, 7); assert.equal(l.top, 5); assert.equal(l.acc, 63); assert.ok(!('x' in l)); cleanLook(null);
+  const l = cleanLook({ g: 1, hat: 999, top: '<b>', acc: 63, x: 1 }); assert.equal(l.g, 1); assert.equal(l.hat, 10); assert.equal(l.top, 5); assert.equal(l.acc, 63); assert.ok(!('x' in l)); cleanLook(null);
 });
 test('tặng tiền và sang tên đất, kể cả khi chưa tới lượt', () => {
   const s = mk(); s.props = { 27: { o: 1, lv: 4, m: 0 }, 5: { o: 0, lv: 0, m: 1 } };

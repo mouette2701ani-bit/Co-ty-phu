@@ -1,4 +1,4 @@
-:root{color-scheme:light;--ink:#3a2340;--pink:#ff4f6d;--deep:#c9213f;--blue:#2f6df6;--sun:#ffcf33;--cream:#fffaf0;--line:#ecd9c4}
+:root{color-scheme:light;--ink:#3a2340;--pink:#ff4f6d;--deep:#c9213f;--deep2:#8f1029;--blue:#2f6df6;--sun:#ffcf33;--cream:#fffaf0;--line:#ecd9c4}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -8,7 +8,7 @@ button,input,select{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:14px;padding:6px 16px;background:#fff;font-weight:700;cursor:pointer;box-shadow:0 3px 0 var(--line);transition:transform .08s}
 button:active:not(:disabled){transform:translateY(3px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
-button.big{background:var(--deep);color:#fff;box-shadow:0 4px 0 #8f1029;font-size:19px;font-weight:800;min-height:52px}
+button.big{background:var(--deep);color:#fff;box-shadow:0 4px 0 var(--deep2);font-size:19px;font-weight:800;min-height:52px}
 button.sun{background:var(--sun);box-shadow:0 4px 0 #d79c00;font-weight:800;min-height:52px}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 input,select{width:100%;min-height:46px;border:2px solid var(--line);border-radius:14px;background:#fff;padding:6px 14px}
@@ -117,3 +117,9 @@ nav button[aria-expanded=true]{background:var(--sun)}
 @media(max-width:520px){nav{gap:4px}nav button{font-size:14px;padding:4px 5px}.who{grid-template-columns:40px 1fr;padding:4px 8px 4px 4px;flex:1 1 0}.who img{width:40px;height:40px;border-radius:12px}.who span{font-size:19px}#round{font-size:13px;padding:3px 7px}}
 @media(max-height:560px){footer{padding:6px 10px;gap:4px}#acts,button.big,button.sun{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#fly>*{animation-name:still}@keyframes still{0%,85%{opacity:1}100%{opacity:0}}button{transition:none}}
+
+/* màu giao diện theo phòng chơi */
+body[data-map=cn]{--deep:#b8241f;--deep2:#7d1210;--cream:#fff8e6;--line:#ecd39c}
+body[data-map=jp]{--deep:#c2345f;--deep2:#861d3f;--cream:#fffafb;--line:#f1cfd9;--sun:#ffc2d3}
+body[data-map=us]{--deep:#c22f37;--deep2:#24407f;--cream:#fdfcf8;--line:#cfd8ea}
+body[data-map=ru]{--deep:#b3202c;--deep2:#741019;--cream:#fbfcff;--line:#d3dfec;--sun:#f6c65b}

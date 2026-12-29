@@ -2,9 +2,14 @@
 import * as T from 'three';
 import { add, mat, bake, BALL, CONE, CYL, BOX } from './kit.js';
 import { HUMAN } from './board.js';
-import { SKIN, HAIRC, CLOTH, cleanLook } from './wardrobe.js';
+import { SKIN, HAIRC, CLOTH, EYES, cleanLook } from './wardrobe.js';
 
 const PI = Math.PI;
+// Chất liệu nhựa bóng: phản chiếu một phòng chụp nhỏ vẽ bằng canvas
+const room = document.createElement('canvas'); room.width = 256; room.height = 128;
+{ const c = room.getContext('2d'), s = c.createLinearGradient(0, 0, 0, 128); s.addColorStop(0, '#fff'); s.addColorStop(.5, '#d9cdc6'); s.addColorStop(1, '#8a7a78'); c.fillStyle = s; c.fillRect(0, 0, 256, 128); c.filter = 'blur(3px)'; c.fillStyle = '#fff'; for (const [x, y, w, h] of [[30, 22, 44, 30], [150, 26, 30, 26], [215, 18, 24, 40]]) c.fillRect(x, y, w, h); }
+const glow = new T.CanvasTexture(room); glow.mapping = T.EquirectangularReflectionMapping; glow.colorSpace = T.SRGBColorSpace;
+const VINYL = new T.MeshPhysicalMaterial({ vertexColors: true, color: '#ece6e6', roughness: .42, clearcoat: .55, clearcoatRoughness: .22, envMap: glow, envMapIntensity: .26 });
 function base(color) {
   const g = new T.Group(), body = new T.Group(); g.add(body); g.userData.body = body;
   add(g, CYL, color, 0, .025, 0, [.32, .05, .32]); return [g, body];
@@ -34,96 +39,155 @@ function animal(av, color) {
   return g;
 }
 
-const ring = (r, t, arc = PI * 2) => new T.TorusGeometry(r, t, 8, 24, arc);
-const tube = (a, b, h) => new T.CylinderGeometry(a, b, h, 22);
-const CAP = new T.SphereGeometry(1, 24, 12, 0, PI * 2, 0, PI * .52);
+const ring = (r, t, arc = PI * 2) => new T.TorusGeometry(r, t, r < .06 ? 6 : 8, r < .06 ? 14 : 26, arc);
+const tube = (a, b, h) => new T.CylinderGeometry(a, b, h, 26);
+const HI = new T.SphereGeometry(1, 34, 22), MID = new T.SphereGeometry(1, 14, 10), SEED = new T.SphereGeometry(1, 7, 5), CAP = new T.SphereGeometry(1, 40, 18, 0, PI * 2, 0, PI * .5);
+// Mũ trùm kín đầu, chừa khoảng tròn cho khuôn mặt
+const HOOD = new T.SphereGeometry(1, 40, 24, 0, PI * 2, .98, PI - .98).rotateX(PI / 2);
+const HX = .335, HY = .295, HZ = .3, HC = .82; // khuôn đầu
+const onFace = (x, y) => HZ * Math.sqrt(Math.max(.05, 1 - (x / HX) ** 2 - ((y - HC) / HY) ** 2));
+const lathe = p => { const pts = p[0][1] > p.at(-1)[1] ? [...p].reverse() : p; return latheUp(pts); };
+const latheUp = pts => new T.LatheGeometry(new T.SplineCurve(pts.map(([r, y]) => new T.Vector2(r, y))).getPoints(16), 26);
+const shade = (c, k) => '#' + new T.Color(c).multiplyScalar(k).getHexString();
 
+// Dáng búp bê vinyl: đầu to, thân tròn, tai lớn, mắt bóng
 function human(raw, color) {
   const l = cleanLook(raw), [g, B] = base(color), girl = l.g === 1;
-  const skin = SKIN[l.skin], hair = HAIRC[l.hairc], tc = CLOTH[l.topc], bc = CLOTH[l.botc], sc = CLOTH[l.shoec], hc = CLOTH[l.hatc], gold = '#f5c542', dark = '#33203a', white = '#ffffff';
-  const p = (geo, c, x, y, z, s, r) => add(B, geo, c, x, y, z, s, r), both = f => { f(-1); f(1); };
-  const skirt = (c, r, top, len) => p(tube(.14, r, len), c, 0, top - len / 2, 0);
-  const legs = (c, r = .062) => both(s => p(CYL, c, s * .078, .16, 0, [r, .26, r]));
+  const skin = SKIN[l.skin], hair = HAIRC[l.hairc], tc = CLOTH[l.topc], bc = CLOTH[l.botc], sc = CLOTH[l.shoec], hc = CLOTH[l.hatc], gold = '#f5b942', dark = '#2c2230', white = '#ffffff', leaf = '#79b843', stem = '#6b3a24';
+  // khối càng nhỏ thì lưới càng thưa, cho máy yếu
+  const fit = (geo, s) => { const m = s ? Math.max(...s) : 1; return geo !== HI && geo !== BALL ? geo : m < .035 ? SEED : m < .075 ? MID : m < .17 ? BALL : geo; };
+  const p = (geo, c, x, y, z, s, r) => add(B, fit(geo, s), c, x, y, z, s, r), both = f => { f(-1); f(1); };
+  const hood = l.hat >= 14 && l.hat <= 16;
+  // ---- Thân
+  let line = [];
+  const body = (c, r = .2, low = .165) => { const q = [[0, .14], [low * .8, .15], [low, .2], [r, .31], [r * .86, .44], [.12, .56], [0, .6]]; line = new T.SplineCurve(q.map(v => new T.Vector2(...v))).getPoints(60); p(lathe(q), c, 0, 0, 0, [1, 1, .88]); };
+  const wide = y => line.reduce((a, v) => (Math.abs(v.y - y) < Math.abs(a.y - y) ? v : a)).x; // bán kính thân ở độ cao y
+  const legs = (c, r = .078, y = .06) => both(s => p(CYL, c, s * .095, y + .09, 0, [r, .2, r]));
   const arms = (c, wide = 0, bare = 0) => both(s => {
-    p(CYL, bare ? skin : c, s * .205, .42, .02, [.04, .26, .04], [0, 0, s * .42]);
-    if (bare) p(CYL, c, s * .175, .49, .02, [.056, .12, .056], [0, 0, s * .42]);
-    if (wide) p(tube(.05, .105, .22), c, s * .225, .39, .02, [1, 1, .8], [0, 0, s * .42]);
-    p(BALL, skin, s * .262, .295, .02, [.046, .046, .046]);
+    const R = [0, 0, s * .5]; p(BALL, c, s * .165, .485, .01, [.066, .062, .066]);
+    p(new T.CapsuleGeometry(.05, .17, 6, 14), bare ? skin : c, s * .215, .4, .02, [1, 1, 1], R);
+    if (bare) p(tube(.058, .072, .11), c, s * .188, .45, .015, [1, 1, 1], R);
+    if (wide) p(tube(.055, .12, .2), c, s * .232, .37, .02, [1, 1, .85], R);
+    p(HI, skin, s * .272, .295, .035, [.062, .066, .06]); p(BALL, skin, s * .235, .3, .075, [.024, .03, .024]);
   });
-  const torso = (c, low = .15) => { p(tube(.115, low, .3), c, 0, .42, 0, [1, 1, .85]); p(BALL, c, 0, .56, 0, [.135, .05, .11]); };
-  const collar = c => both(s => p(BOX, c, s * .035, .535, .105, [.035, .1, .02], [-.2, 0, s * .5]));
-  const belt = (c, y = .3, r = .148) => p(ring(r, .022), c, 0, y, 0, [1, .87, 1.4], [PI / 2, 0, 0]);
+  const skirt = (c, r, top, len) => p(lathe([[.13, top], [.17, top - len * .3], [r, top - len * .92], [r * .98, top - len], [r * .85, top - len * .97]]), c, 0, 0, 0);
+  const collar = c => both(s => p(BALL, c, s * .055, .515, .115, [.055, .03, .02], [-.5, 0, -s * .5]));
+  const belt = (c, y = .32, r = .195) => p(ring(r, .02), c, 0, y, 0, [1, .88, 1.3], [PI / 2, 0, 0]);
+  const belly = c => p(HI, c, 0, .325, .062, [.128, .15, .132]);
+  const spots = (c, list) => list.forEach(([a, y, r]) => { const R = wide(y) - .004; p(BALL, c, Math.sin(a) * R, y, Math.cos(a) * R * .88, [r, r, .018], [0, a, 0]); });
+  const seeds = c => { for (let i = 0; i < 48; i++) { const a = i * 2.4, y = .19 + (i % 7) * .046, R = wide(y) + .003; p(SEED, c, Math.sin(a) * R, y, Math.cos(a) * R * .88, [.011, .017, .008], [0, a, 0]); } };
+  const paws = c => { both(s => { p(HI, c, s * .1, .075, .03, [.1, .07, .125]); [-1, 0, 1].forEach(i => p(SEED, dark, s * .1 + i * .045, .055, .143 - Math.abs(i) * .012, [.015, .021, .017])); }); };
+  const leafCollar = () => { for (let i = 0; i < 9; i++) { const a = i * PI * 2 / 9; p(BALL, leaf, Math.sin(a) * .15, .535, Math.cos(a) * .14, [.055, .018, .085], [.45 * Math.cos(a), a, -.45 * Math.sin(a) * 0]); } };
 
-  // Thân và quần áo
-  let shoe = l.shoe, shoeC = sc;
+  let shoe = l.shoe, shoeC = sc, feet = 1;
   switch (l.set) {
-    case 1: legs(white, .068); torso(tc); arms(tc); p(tube(.145, .17, .34), tc, 0, .27, 0, [1, 1, .62]); p(ring(.075, .022), tc, 0, .575, .01, [1, 1, 1], [PI / 2, 0, 0]); [0, 1, 2].forEach(i => p(BALL, gold, .05 + i * .022, .53 - i * .05, .108 + i * .004, [.012, .012, .01])); p(BALL, gold, 0, .2, .108, [.045, .045, .01]); break;
-    case 2: skirt(white, .23, .33, .28); torso(tc); skirt(tc, .2, .34, .2); arms(tc, 1); collar(white); belt(gold, .33); p(BOX, gold, .02, .2, .175, [.035, .22, .02], [-.16, 0, 0]); break;
-    case 3: torso(tc); p(tube(.14, .165, .32), tc, 0, .2, 0, [1, 1, .9]); arms(tc, 1); collar(white); p(CYL, CLOTH[l.botc], 0, .36, 0, [.148, .1, .128]); p(BOX, gold, 0, .36, .128, [.06, .03, .02]); p(BOX, CLOTH[l.botc], 0, .39, -.15, [.17, .13, .06]); [[-.08, .16], [.07, .22], [.02, .1], [-.05, .27]].forEach(([x, y]) => p(BALL, white, x, y, .147, [.02, .02, .01])); break;
-    case 4: legs('#3d5a94', .07); torso('#c94a3b'); arms('#c94a3b'); p(tube(.125, .158, .24), '#7a4a2f', 0, .43, -.012, [1, 1, .88]); p(BOX, '#c94a3b', 0, .44, .118, [.1, .26, .03]); belt('#4a2b1c', .29); p(BALL, gold, 0, .29, .14, [.03, .025, .015]); p(ring(.1, .035), '#ffd23f', 0, .555, .02, [1, 1, 1], [PI / 2 + .2, 0, 0]); shoe = 1; shoeC = '#7a4a2f'; break;
-    case 5: if (girl) { torso(white); arms(white, 1); skirt('#d42e3a', .25, .46, .4); p(tube(.128, .14, .1), '#d42e3a', 0, .47, 0, [1, 1, .9]); p(ring(.235, .016), gold, 0, .085, 0, [1, 1, 1], [PI / 2, 0, 0]); p(BOX, gold, 0, .32, .165, [.035, .36, .02], [-.27, 0, 0]); } else { legs(dark, .07); torso('#d42e3a', .17); arms('#d42e3a', 1); belt(gold, .3, .16); p(BOX, gold, .05, .5, .11, [.03, .13, .02]); } shoe = 1; shoeC = '#8f1f2b'; break;
-    case 6: if (girl) { torso(white); arms(white, 0, 1); skirt(white, .31, .36, .32); p(ring(.29, .02), '#ffe3ec', 0, .07, 0, [1, 1, 1], [PI / 2, 0, 0]); belt('#ffb6cc', .35, .14); p(tube(.1, .24, .55), '#fff6fa', 0, .72, -.2, [1, 1, .3]); } else { legs('#2c2a3a', .07); torso('#2c2a3a'); arms('#2c2a3a'); p(BOX, white, 0, .47, .108, [.085, .2, .02], [-.08, 0, 0]); both(s => p(CONE, '#d42e3a', s * .03, .545, .125, [.022, .045, .015], [0, 0, s * PI / 2])); } break;
+    case 1: legs(white, .074); body(tc, .185); arms(tc); p(lathe([[.17, .36], [.19, .2], [.205, .07]]), tc, 0, 0, 0, [1, 1, .8]).material.side = T.DoubleSide; p(ring(.12, .026), tc, 0, .555, .01, [1, 1, 1], [PI / 2, 0, 0]); [0, 1, 2].forEach(i => p(BALL, gold, .06 + i * .025, .5 - i * .05, .125 + i * .02, [.014, .014, .012])); p(BALL, gold, 0, .2, .158, [.05, .05, .012]); for (let i = 0; i < 5; i++) p(BALL, '#ff8fb5', Math.sin(i * 1.257) * .045, .2 + Math.cos(i * 1.257) * .045, .16, [.022, .022, .012]); break;
+    case 2: skirt(white, .265, .36, .31); body(tc, .185); skirt(tc, .235, .38, .24); arms(tc, 1); collar(white); belt(gold, .35, .19); p(BOX, gold, .02, .22, .21, [.04, .22, .02], [-.2, 0, 0]); break;
+    case 3: body(tc, .185); p(lathe([[.17, .4], [.19, .25], [.2, .075], [.17, .07]]), tc, 0, 0, 0, [1, 1, .9]); arms(tc, 1); collar(white); p(CYL, bc, 0, .36, 0, [.197, .1, .175]); p(BOX, gold, 0, .36, .172, [.07, .03, .02]); p(BOX, bc, 0, .4, -.19, [.2, .15, .07]); [[-.1, .16], [.09, .23], [.02, .11], [-.06, .26], [.13, .14]].forEach(([x, y]) => p(BALL, white, x, y, Math.sqrt(.036 - x * x) * .93, [.024, .024, .012])); break;
+    case 4: legs('#3d5a94', .085); body('#c94a3b'); arms('#c94a3b'); p(lathe([[.2, .22], [.21, .31], [.184, .43], [.14, .52]]), '#7a4a2f', 0, 0, -.012, [1, 1, .9]).material.side = T.DoubleSide; p(HI, '#c94a3b', 0, .37, .075, [.085, .16, .12]); belt('#4a2b1c', .245, .195); p(BALL, gold, 0, .245, .19, [.036, .03, .018]); p(ring(.13, .038), '#ffd23f', 0, .535, .02, [1, 1, 1], [PI / 2 + .2, 0, 0]); shoe = 1; shoeC = '#7a4a2f'; break;
+    case 5: if (girl) { body(white, .185); arms(white, 1); skirt('#d42e3a', .29, .46, .4); p(ring(.283, .016), gold, 0, .09, 0, [1, 1, 1], [PI / 2, 0, 0]); p(BOX, gold, 0, .27, .222, [.04, .36, .02], [-.3, 0, 0]); } else { legs(dark, .084); body('#d42e3a'); arms('#d42e3a', 1); belt(gold, .29); p(BOX, gold, .05, .44, .165, [.035, .15, .02], [-.3, 0, 0]); } shoe = 1; shoeC = '#8f1f2b'; break;
+    case 6: if (girl) { body(white, .185); arms(white, 0, 1); skirt(white, .34, .38, .34); p(ring(.325, .024), '#ffe3ec', 0, .07, 0, [1, 1, 1], [PI / 2, 0, 0]); belt('#ffb6cc', .37, .178); p(tube(.14, .3, .6), '#fff6fa', 0, .75, -.3, [1, 1, .25]); } else { legs('#2c2a3a', .084); body('#2c2a3a'); arms('#2c2a3a'); p(HI, white, 0, .42, .07, [.07, .13, .1]); both(s => p(CONE, '#d42e3a', s * .035, .51, .165, [.03, .055, .02], [0, 0, s * PI / 2])); } break;
+    case 7: legs(tc, .09); body(tc, .212, .19); arms(tc); belly('#fff6e2'); spots(shade(tc, .72), [[1.15, .42, .032], [1.35, .3, .042], [-1.25, .36, .038], [2.5, .35, .05], [-2.4, .28, .05]]); paws(tc); feet = 0; break;
+    case 8: legs('#e33b35', .08); body('#e8403a', .235, .2); arms('#e33b35'); seeds('#ffd98a'); leafCollar(); shoe = 0; shoeC = '#d42e2e'; feet = 2; break;
+    case 9: legs(skin, .072); body('#b3cc3f', .235, .21); arms('#b3cc3f', 0, 1); seeds('#d8e67c'); shoeC = '#8a4b2c'; feet = 2; break;
+    case 10: legs(tc, .085); body(tc, .225, .19); arms(tc); seeds(shade(tc, .82)); shoeC = tc; feet = 2; break;
+    case 11: legs(skin, .072); body('#fff1d6', .222, .2); arms('#fff1d6', 0, 1); spots(tc, [[.3, .33, .034], [-.5, .4, .026], [-.2, .24, .03], [.85, .27, .036], [-1, .28, .034], [.75, .44, .022], [1.6, .36, .03], [-1.7, .38, .03], [2.6, .3, .04], [-2.7, .4, .034]]); feet = 1; break;
+    case 12: legs(skin, .07); both(s => p(CYL, white, s * .095, .13, 0, [.077, .07, .077])); body(white); arms(white, 0, 1); p(lathe([[.17, .15], [.2, .2], [.212, .31], [.19, .33]]), '#4a5168', 0, 0, 0, [1, 1, .9]); both(s => p(CYL, '#4a5168', s * .1, .19, 0, [.1, .1, .1])); p(BOX, gold, .1, .43, .148, [.05, .045, .02], [-.3, .4, .1]); p(BOX, '#ff9838', -.06, .4, .165, [.05, .04, .02], [-.2, -.2, 0]); break;
     default: {
-      const b = l.bot;
-      if (b === 0) legs(bc, .068); else if (b === 1) { legs(skin, .052); both(s => p(CYL, bc, s * .078, .245, 0, [.076, .1, .076])); } else if (b === 2) { legs(bc); both(s => p(tube(.066, .1, .24), bc, s * .085, .17, 0)); } else legs(skin, .05);
-      if (b < 3) p(CYL, bc, 0, .285, 0, [.152, .06, .13]);
-      if (b === 3) skirt(bc, .25, .34, .18); if (b === 5) skirt(bc, .22, .34, .29);
-      if (b === 4) { skirt(bc, .215, .34, .16); for (let i = 0; i < 14; i++) { const a = i * PI / 7; p(BOX, bc, Math.sin(a) * .188, .245, Math.cos(a) * .188, [.02, .15, .03], [0, a, 0]); } }
-      const t = l.top; torso(tc); arms(tc, 0, t === 0 || t === 5);
-      if (t === 1) { collar(white); [0, 1, 2].forEach(i => p(BALL, tc === white ? '#9aa3c7' : white, 0, .5 - i * .07, .115 + i * .007, [.012, .012, .008])); }
-      if (t === 2) { p(ring(.105, .042), tc, 0, .565, -.02, [1, 1, 1], [PI / 2 - .25, 0, 0]); p(BOX, tc, 0, .355, .12, [.15, .08, .03]); both(s => p(CYL, white, s * .035, .49, .125, [.007, .1, .007])); }
-      if (t === 3) { p(BOX, tc === white ? '#9aa3c7' : white, 0, .43, .112, [.085, .28, .03], [-.12, 0, 0]); collar(tc); }
-      if (t === 4) [.35, .43, .51].forEach((y, i) => p(ring(.147 - i * .012, .014), tc === white ? '#e0364a' : white, 0, y, 0, [1, .87, 1], [PI / 2, 0, 0]));
-      if (t === 5) { p(ring(.12, .035), tc, 0, .555, 0, [1, .9, 1], [PI / 2, 0, 0]); for (let i = 0; i < 9; i++) p(BALL, tc, Math.sin(i * .7) * .13, .535, Math.cos(i * .7) * .11, [.036, .03, .03]); }
+      const b = l.bot, pants = c => p(lathe([[.1, .15], [.17, .17], [.208, .29], [.198, .34]]), c, 0, 0, 0, [1, 1, .9]);
+      if (b === 0) legs(bc, .085); else if (b === 1) { legs(skin, .07); both(s => p(tube(.09, .102, .1), bc, s * .098, .185, 0)); } else if (b === 2) both(s => p(tube(.085, .12, .2), bc, s * .105, .155, 0)); else legs(skin, .068);
+      const t = l.top; body(tc); arms(tc, 0, t === 0 || t === 5);
+      if (b < 3) pants(bc);
+      if (b === 3) skirt(bc, .3, .36, .2); if (b === 5) skirt(bc, .27, .36, .3);
+      if (b === 4) { skirt(bc, .27, .36, .19); for (let i = 0; i < 16; i++) { const a = i * PI / 8; p(BALL, bc, Math.sin(a) * .238, .24, Math.cos(a) * .238, [.026, .095, .03], [-.35 * Math.cos(a), a, .35 * Math.sin(a)]); } }
+      const alt = tc === white ? '#ff9838' : white;
+      if (t === 0) { p(BALL, alt, .06, .43, .152, [.03, .03, .014], [-.3, .3, 0]); }
+      if (t === 1) { collar(white); [0, 1, 2].forEach(i => p(BALL, alt, 0, .47 - i * .05, .145 + i * .018, [.013, .013, .01])); }
+      if (t === 2) { p(ring(.145, .05), tc, 0, .545, -.03, [1, 1, 1], [PI / 2 - .25, 0, 0]); p(HI, shade(tc, .88), 0, .36, .1, [.1, .055, .09]); both(s => p(CYL, white, s * .04, .46, .15, [.008, .11, .008], [-.3, 0, 0])); }
+      if (t === 3) { p(HI, alt, 0, .4, .07, [.075, .17, .115]); collar(tc); }
+      if (t === 4) [.36, .43, .5].forEach((y, i) => p(ring([.2, .176, .14][i], .015), alt, 0, y, 0, [1, .88, 1], [PI / 2, 0, 0]));
+      if (t === 5) for (let i = 0; i < 12; i++) p(BALL, tc, Math.sin(i * PI / 6) * .15, .525, Math.cos(i * PI / 6) * .135, [.05, .034, .045]);
     }
   }
-  // Giày
-  both(s => {
-    if (shoe === 0) { p(BALL, shoeC, s * .08, .065, .035, [.064, .048, .105]); p(BALL, white, s * .08, .04, .035, [.07, .022, .112]); }
-    if (shoe === 1) { p(BALL, shoeC, s * .08, .06, .035, [.066, .048, .105]); p(CYL, shoeC, s * .08, .13, 0, [.076, .14, .076]); }
-    if (shoe === 2) { p(BALL, shoeC, s * .08, .06, .05, [.05, .03, .09]); p(CYL, shoeC, s * .08, .05, -.04, [.015, .06, .015]); }
-    if (shoe === 3) { p(BALL, skin, s * .08, .06, .035, [.055, .035, .095]); p(BALL, shoeC, s * .08, .035, .035, [.066, .016, .108]); p(BOX, shoeC, s * .08, .088, .06, [.11, .018, .03]); }
+  // ---- Giày
+  if (feet) both(s => {
+    const x = s * .1;
+    if (feet === 2) { p(HI, shoeC, x, .075, .03, [.1, .068, .13]); return; }
+    if (shoe === 0) { p(HI, shoeC, x, .085, .035, [.098, .068, .13]); p(CYL, white, x, .045, .035, [.1, .035, .133]); p(BALL, white, x, .115, .1, [.045, .02, .035], [.5, 0, 0]); }
+    if (shoe === 1) { p(HI, shoeC, x, .08, .035, [.098, .07, .128]); p(CYL, shoeC, x, .15, 0, [.094, .13, .094]); p(ring(.09, .016), shade(shoeC, .8), x, .21, 0, [1, 1, 1], [PI / 2, 0, 0]); }
+    if (shoe === 2) { p(HI, shoeC, x, .075, .045, [.08, .048, .115]); p(BALL, white, x, .115, .1, [.028, .018, .02]); }
+    if (shoe === 3) { p(HI, skin, x, .08, .035, [.08, .05, .115]); p(CYL, shoeC, x, .045, .035, [.096, .03, .13]); p(ring(.075, .018), shoeC, x, .075, .06, [1, 1, 1], [0, 0, 0]); }
   });
-  // Đầu và mặt
-  p(CYL, skin, 0, .59, 0, [.055, .08, .055]); p(BALL, skin, 0, .81, 0, [.25, .235, .235]);
+
+  // ---- Đầu và mặt
+  p(CYL, skin, 0, .56, 0, [.075, .08, .07]); p(HI, skin, 0, HC, 0, [HX, HY, HZ]);
+  const eyeC = EYES[l.eye], soft = new T.Color(eyeC).lerp(new T.Color('#ffffff'), .38).getStyle();
   both(s => {
-    p(BALL, dark, s * .092, .8, .222, [.032, .044, .018]); p(BALL, white, s * .092 + .011, .817, .24, [.012, .014, .006]);
-    p(BALL, '#ff8fa3', s * .15, .735, .19, [.04, .024, .02]); p(BOX, hair, s * .092, .875, .215, [.065, .014, .02], [0, s * .3, girl ? -s * .12 : s * .1]);
-    p(BALL, skin, s * .245, .79, 0, [.035, .05, .035]);
-    if (girl) both(k => p(BOX, dark, s * (.12 + k * .012), .828 + k * .008, .222, [.03, .009, .012], [0, 0, s * (.6 + k * .2)]));
+    if (!hood) { p(HI, skin, s * .35, .765, -.01, [.088, .1, .055], [0, -s * .35, 0]); p(BALL, shade(skin, .9), s * .362, .765, .035, [.05, .062, .02], [0, -s * .35, 0]); }
+    const x = s * .138, y = .782, z = onFace(x, y), R = [.05, s * .42, 0], n = Math.sin(.42) * s, at = (d, dx, dy) => [x + n * d + dx, y + dy, z + d];
+    p(HI, shade(eyeC, .42), ...at(-.004, 0, .001), [.068, .064, .02], R); p(HI, eyeC, ...at(.001, 0, -.003), [.062, .057, .02], R); p(HI, soft, ...at(.0035, 0, -.024), [.045, .031, .019], R);
+    p(HI, shade(eyeC, .3), ...at(.007, 0, .004), [.027, .028, .016], R); p(BALL, white, ...at(.019, .02, .022), [.012, .013, .008], R);
+    p(HI, skin, ...at(-.006, 0, .071), [.082, .032, .032], [.05, s * .42, 0]); p(BALL, dark, ...at(.012, 0, .044), [.066, .0065, .012], [0, s * .42, 0]);
+    p(HI, '#ff8d8d', s * .205, .7, onFace(s * .205, .7) - .012, [.052, .03, .018], [.1, s * .7, 0]).material.color.lerp(new T.Color(skin), .45);
+    p(BALL, shade(hair, .9), s * .13, .878, onFace(.13, .878) + .002, [.03, .006, .01], [0, s * .4, -s * .05]);
+    if (girl) [0, 1].forEach(k => p(SEED, dark, s * (.203 + k * .006), .822 - k * .022, onFace(.2, .82) + .012, [.022, .006, .007], [0, s * .6, s * (.55 - k * .3)]));
   });
-  p(BALL, skin, 0, .765, .235, [.02, .016, .018]); p(ring(.034, .009, PI), '#b8384e', 0, .73, .224, [1, .8, 1], [0, 0, PI]);
-  // Tóc
-  const flat = [1, 2, 3, 4, 5].includes(l.hat), H = (x, y, z, ...s) => p(BALL, hair, x, y, z, s.length > 1 ? s : [s[0], s[0], s[0]]);
-  p(CAP, hair, 0, .815, -.012, [.268, .255, .258], [-.3, 0, 0]); H(0, .8, -.09, .245, .215, .185);
-  if (l.hair !== 1) [-.13, -.045, .045, .13].forEach((x, i) => H(x, .945 - Math.abs(x) * .3, .185 - Math.abs(x) * .4, .062, .05, .04));
-  if (l.hair === 1 && !flat) [-.12, -.04, .04, .12].forEach((x, i) => p(CONE, hair, x, 1.06, .1 - Math.abs(x) * .3, [.065, .17, .07], [.35, 0, -x * 2.5]));
-  if (l.hair === 2) for (let i = 0; i < 16; i++) { const a = i * 2.4, y = flat ? .78 + (i % 4) * .05 : .8 + (i % 5) * .062, r = .27 * Math.sqrt(Math.max(.1, 1 - ((y - .8) / .29) ** 2)); if (Math.cos(a) < .55 || y > .95) H(Math.sin(a) * r, y, Math.cos(a) * r * .9 - .02, .075); }
-  if (l.hair === 3) { H(0, .62, -.13, .235, .29, .11); both(s => H(s * .215, .66, .02, .055, .2, .075)); }
-  if (l.hair === 4) { H(0, .93, -.27, .08); H(0, .73, -.32, .085, .2, .075); p(ring(.05, .02), hc, 0, .9, -.27, [1, 1, 1], [1, 0, 0]); }
-  if (l.hair === 5) { both(s => H(s * .19, flat ? .72 : 1.02, flat ? -.12 : -.02, .1)); both(s => H(s * .225, .72, .04, .04, .11, .05)); }
-  // Mũ
+  p(BALL, skin, 0, .742, onFace(0, .742) + .002, [.022, .016, .018]);
+  p(ring(.026, .0065, PI * .8), '#b5534f', 0, .664, onFace(0, .68) + .004, [1, .75, 1], [.45, 0, PI * .1]);
+
+  // ---- Tóc
+  const H = (x, y, z, ...s) => p(HI, hair, x, y, z, s.length > 1 ? s : [s[0], s[0], s[0]]), covered = (l.hat >= 1 && l.hat <= 5) || l.hat >= 9;
+  const lock = (x, y, w, h, tilt) => p(HI, hair, x, y, onFace(x, Math.min(y, 1)) + .004, [w, h, .04], [-.3, x * 1.7, tilt]);
+  if (!hood) { p(CAP, hair, 0, .845, -.02, [HX + .02, HY + .015, HZ + .022], [-.3, 0, 0]); H(0, .8, -.075, HX + .008, .255, .262); }
+  if (l.hair === 1 && !covered) { [-.2, -.1, 0, .1, .2].forEach((x, i) => p(CONE, hair, x, 1.14 - Math.abs(x) * .5, .1 - Math.abs(x) * .3, [.085, .22, .09], [.35, 0, -x * 2.6])); [-.15, .02, .17].forEach(x => lock(x, .985, .08, .05, -x)); }
+  else if (l.hair === 2) for (let i = 0; i < 30; i++) { const a = i * 2.4, y = .74 + (i % 7) * (covered ? .035 : .055), r = Math.sqrt(Math.max(.12, 1 - ((y - HC) / .34) ** 2)); if (Math.cos(a) < .35 || y > .97) H(Math.sin(a) * r * .345, y, Math.cos(a) * r * .31 - .01, .075); }
+  if (l.hair !== 1 || covered) { lock(-.215, .925, .07, .125, -.75); lock(-.13, .952, .07, .125, -.95); lock(-.03, .968, .07, .12, -1.15); lock(.075, .966, .066, .12, 1.15); lock(.16, .945, .066, .12, .9); lock(.24, .915, .055, .11, .6); }
+  if (hood) p(CAP, hair, 0, .9, .0, [.31, .25, .285], [.12, 0, 0]);
+  if (!hood) both(s => H(s * .295, .83, .1, .045, .1, .06));
+  if (l.hair === 3) { if (!hood) H(0, .58, -.16, .29, .33, .13); both(s => H(s * .285, .6, hood ? .1 : .02, .065, hood ? .13 : .24, .08)); }
+  if (l.hair === 4) { H(0, .7, -.4, .095, .24, .09); p(ring(.06, .022), hc, 0, .9, -.35, [1, 1, 1], [1, 0, 0]); }
+  if (l.hair === 5) both(s => { if (covered) { H(s * .315, .6, -.03, .062, .1, .06); H(s * .345, .515, -.02, .042, .06, .042); p(BALL, hc, s * .31, .68, -.03, [.034, .024, .034]); } else { H(s * .23, 1.09, -.03, .125); p(ring(.075, .022), hc, s * .19, 1.01, -.02, [1, 1, 1], [PI / 2, s * .5, 0]); } });
+
+  // ---- Mũ
+  const Y = .925, TILT = -.13; // vành mũ
+  const shell = (c, h = .3, rim = c, w = .385) => { p(CAP, c, 0, Y, -.02, [w, h, w * .94], [TILT, 0, 0]); p(ring(w - .012, .034), rim, 0, Y, -.02, [1, .94, 1], [PI / 2 + TILT, 0, 0]); };
+  const leafy = (x, y, z, a, len = .13, up = .25, c = leaf) => { const f = p(HI, c, x + Math.sin(a) * len * .8, y + up * len, z + Math.cos(a) * len * .8, [len * .46, .02, len]); f.rotation.set(-up, a, 0, 'YXZ'); };
+  const calyx = (y, n = 5, len = .13, up = .2, z = -.05) => { for (let i = 0; i < n; i++) leafy(0, y, z, i * PI * 2 / n + .3, len, up, i % 2 ? '#6aa838' : '#86c64c'); };
+  const stalk = (y, c = stem, h = .11, z = -.05) => p(new T.CapsuleGeometry(.021, h, 4, 10), c, .012, y + h / 2, z, [1, 1, 1], [0, 0, -.18]);
+  const dots = (c, h, n, w = .392, r = .013) => { for (let i = 0; i < n; i++) { const a = i * 2.4, u = .12 + .8 * ((i + .5) / n), R = Math.cos(u * PI / 2), y = Math.sin(u * PI / 2); p(SEED, c, Math.sin(a) * R * w, Y + y * h + Math.cos(a) * R * w * .122, -.02 + Math.cos(a) * R * w * .94 - y * h * .13, [r, r * 1.5, r], [Math.cos(a) * u * -1.2, a, Math.sin(a) * u * 0]); } };
+  const cover = (c, rim, sy = 1) => { p(HOOD, c, 0, .845, -.05, [.425, .39 * sy, .405], [.1, 0, 0]); p(ring(.35, .036), rim, 0, .82, .165, [1, .9, 1], [.1, 0, 0]); };
+  const poke = (c, n, sy = .39, r = .012) => { for (let i = 0; i < n; i++) { const a = i * 2.4, y = 1 - 2 * (i + .5) / n, R = Math.sqrt(1 - y * y), x = Math.sin(a) * R, z = Math.cos(a) * R; if (z > .5 && y < .75) continue; p(SEED, c, x * .427, .845 + y * sy * 1.005, -.05 + z * .407, [r, r * 1.4, r], [0, a, 0]); } };
   switch (l.hat) {
-    case 1: p(new T.ConeGeometry(.38, .25, 28), '#f0d59a', 0, 1.06, 0); [.34, .25, .16].forEach((r, i) => p(ring(r, .006), '#c9a45c', 0, .955 + i * .058, 0, [1, 1, 1], [PI / 2, 0, 0])); both(s => p(CYL, '#ff8fb5', s * .2, .77, .1, [.008, .33, .008], [0, 0, s * .32])); break;
-    case 2: p(CAP, hc, 0, .86, -.01, [.285, .25, .275]); p(BALL, hc, 0, .885, .27, [.17, .02, .15], [.12, 0, 0]); p(BALL, white, 0, .985, .235, [.05, .045, .02], [-.5, 0, 0]); break;
-    case 3: p(CAP, hc, 0, .86, -.01, [.285, .29, .275]); p(ring(.268, .04), white, 0, .89, -.01, [1, .96, 1], [PI / 2, 0, 0]); p(BALL, white, 0, 1.17, -.01, [.07, .07, .07]); break;
-    case 4: p(CYL, '#8a5630', 0, .945, 0, [.42, .025, .34]); both(s => p(BALL, '#8a5630', s * .39, .965, 0, [.06, .035, .24])); p(tube(.17, .23, .2), '#8a5630', 0, 1.05, 0); p(CYL, hc, 0, .98, 0, [.233, .035, .233]); break;
-    case 5: p(CYL, '#8d7466', 0, 1.0, 0, [.29, .18, .28]); p(BALL, '#6f584c', 0, 1.08, 0, [.27, .08, .26]); p(BOX, '#a68c7d', 0, 1.0, .27, [.3, .16, .05]); p(BALL, gold, 0, 1.0, .305, [.032, .032, .012]); both(s => p(BALL, '#8d7466', s * .275, .8, -.01, [.06, .15, .1])); break;
-    case 6: p(tube(.165, .145, .08), gold, 0, 1.06, 0); for (let i = 0; i < 7; i++) { const a = i * PI * 2 / 7; p(CONE, gold, Math.sin(a) * .148, 1.14, Math.cos(a) * .148, [.04, .12, .03]); p(BALL, i % 2 ? '#e0364a' : '#55b8ef', Math.sin(a) * .162, 1.065, Math.cos(a) * .162, [.02, .02, .02]); } break;
-    case 7: both(s => p(CONE, hc, s * .09 + .08, 1.06, .06, [.085, .17, .05], [0, 0, s * PI / 2])); p(BALL, hc, .08, 1.06, .075, [.038, .042, .04]); break;
-    case 8: both(s => { p(CONE, hc, s * .16, 1.07, 0, [.085, .18, .05], [0, 0, -s * .25]); p(CONE, '#ffc4d4', s * .16, 1.055, .03, [.05, .11, .03], [0, 0, -s * .25]); }); break;
+    case 1: p(new T.ConeGeometry(.52, .3, 40), '#f0d59a', 0, 1.13, -.02, [1, 1, 1], [-.1, 0, 0]); [.48, .37, .26, .14].forEach((r, i) => p(ring(r, .007), '#c9a45c', 0, 1.005 + i * .064, -.01 - i * .006, [1, 1, 1], [PI / 2 - .1, 0, 0])); both(s => p(CYL, '#ff8fb5', s * .27, .8, .1, [.01, .4, .01], [0, 0, s * .32])); break;
+    case 2: shell(hc, .27); p(HI, hc, 0, Y + .02, .34, [.23, .022, .19], [.12, 0, 0]); p(BALL, white, 0, 1.06, .31, [.065, .06, .02], [-.6, 0, 0]); p(BALL, hc, 0, 1.2, -.055, [.03, .02, .03]); break;
+    case 3: shell(hc, .32, white); p(HI, white, 0, 1.28, -.06, [.09, .09, .09]); break;
+    case 4: p(CYL, '#8a5630', 0, 1.0, -.02, [.56, .026, .46]); both(s => p(HI, '#8a5630', s * .52, 1.03, -.02, [.08, .045, .32])); p(lathe([[.3, 0], [.28, .14], [.24, .24], [.1, .25], [0, .22]]), '#8a5630', 0, 1.0, -.02); p(CYL, hc, 0, 1.035, -.02, [.304, .045, .304]); break;
+    case 5: p(tube(.36, .385, .22), '#8d7466', 0, 1.06, -.02); p(HI, '#6f584c', 0, 1.17, -.02, [.35, .09, .34]); p(HI, '#a68c7d', 0, 1.07, .27, [.24, .12, .11]); p(BALL, gold, 0, 1.08, .385, [.04, .04, .014]); both(s => p(HI, '#8d7466', s * .365, .85, -.02, [.07, .19, .13])); break;
+    case 6: p(tube(.225, .2, .1), gold, 0, 1.12, -.04).material.side = T.DoubleSide; for (let i = 0; i < 8; i++) { const a = i * PI / 4; p(CONE, gold, Math.sin(a) * .205, 1.21, -.04 + Math.cos(a) * .205, [.055, .15, .035], [0, a, 0]); p(BALL, i % 2 ? '#e0364a' : '#55b8ef', Math.sin(a) * .222, 1.12, -.04 + Math.cos(a) * .222, [.025, .025, .02]); } break;
+    case 7: both(s => p(HI, hc, s * .12 + .12, 1.13, .06, [.12, .1, .05], [0, 0, s * .35])); p(BALL, shade(hc, .85), .12, 1.12, .09, [.045, .05, .045]); break;
+    case 8: both(s => { p(CONE, hc, s * .22, 1.14, 0, [.12, .22, .07], [0, 0, -s * .3]); p(CONE, '#ffc4d4', s * .215, 1.12, .04, [.07, .14, .04], [0, 0, -s * .3]); }); break;
+    case 9: shell('#b9cf4a', .33); stalk(1.22); leafy(.02, 1.28, -.05, 1.5, .13, .35); break;
+    case 10: shell('#e23a35', .34); dots('#ffd27a', .345, 40); calyx(1.255); stalk(1.26, leaf, .06); break;
+    case 11: shell('#f58a3c', .33); dots('#e07527', .333, 60, .387, .008); p(HI, '#e8702a', 0, 1.235, -.06, [.09, .02, .09]); stalk(1.22); leafy(.02, 1.29, -.05, 1.35, .15, .3); break;
+    case 12: shell('#ffe28a', .33); dots('#f0c75a', .333, 22, .387, .014); both(s => p(BALL, dark, s * .1, 1.105, .27, [.02, .022, .014], [-.5, 0, 0])); p(HI, '#f2674a', 0, 1.065, .315, [.04, .028, .03]); calyx(1.245, 4, .14, .55); break;
+    case 13: shell('#f2f0ec', .31); both(s => { p(HI, '#2c2a33', s * .25, 1.2, -.05, [.105, .105, .07]); p(HI, '#1f1d28', s * .125, 1.045, .3, [.105, .075, .04], [-.42, s * .35, 0]); p(ring(.1, .028), '#ff9838', s * .125, 1.045, .305, [1.05, .78, 1], [-.42, s * .35, 0]); p(BALL, '#8fa6c9', s * .125 - .03, 1.075, .33, [.03, .012, .01], [-.4, 0, .5]); }); p(ring(.392, .026), '#ff9838', 0, 1.0, -.03, [1, .94, 1.6], [PI / 2 - .13, 0, 0]); break;
+    case 14: cover('#f58a2e', '#f7a052'); poke('#df741c', 90, .39, .008); both(s => { p(HI, '#2c2230', s * .28, 1.18, -.08, [.11, .11, .075]); p(HI, '#2c2230', s * .125, 1.12, .19, [.055, .042, .03], [-.75, 0, s * .5]); }); p(HI, '#fff3df', 0, 1.085, .235, [.072, .052, .05], [-.4, 0, 0]); p(BALL, dark, 0, 1.105, .28, [.024, .016, .016]); break;
+    case 15: cover('#e23a35', '#f4bfa8'); poke('#ffd27a', 70); calyx(1.225, 6, .15, .02, -.06); stalk(1.23, stem, .09); break;
+    case 16: cover('#b7ce45', '#c9dc66'); p(lathe([[.33, 0], [.25, .12], [.185, .23], [.12, .3], [0, .315]]), '#b7ce45', 0, 1.06, -.06); poke('#d6e57a', 70); stalk(1.36); leafy(-.01, 1.4, -.05, -1.5, .13, .35, '#4f8f3a'); break;
+    case 17: shell('#3f9a4c', .34, '#e9f5d8'); for (let i = 0; i < 9; i++) { const a = i * PI * 2 / 9, m = p(new T.TorusGeometry(.372, .02, 8, 20, PI * .42), '#1f6b38', 0, Y, -.02, [1, .92, 1]); m.rotation.set(TILT, a, 0, 'XYZ'); } stalk(1.24, leaf, .05); break;
   }
-  // Trang sức, phụ kiện
+
+  // ---- Vòng hạt, trang sức, phụ kiện
   const has = i => l.acc >> i & 1;
-  if (has(1)) { both(s => p(BALL, '#1d1a26', s * .092, .805, .238, [.072, .055, .018], [0, s * .2, 0])); p(BOX, '#1d1a26', 0, .82, .25, [.06, .014, .014]); }
-  else if (has(0)) { both(s => p(ring(.058, .009), '#7a4a2f', s * .092, .8, .246, [1, 1, 1], [0, s * .2, 0])); p(BOX, '#7a4a2f', 0, .81, .258, [.05, .011, .011]); }
-  if (has(2)) { p(ring(.098, .013), gold, 0, .565, .035, [1, 1, 1], [PI / 2 + .5, 0, 0]); p(BALL, '#e0364a', 0, .52, .13, [.024, .028, .015]); }
-  if (has(3)) both(s => { p(BALL, gold, s * .268, .735, .01, [.016, .016, .016]); p(BALL, '#55b8ef', s * .27, .695, .01, [.022, .03, .022]); });
-  if (has(4)) both(s => p(ring(.05, .014), gold, s * .247, .33, .02, [1, 1, 1], [PI / 2, s * .42, 0]));
-  if (has(5)) { p(ring(.185, .013), '#8a5630', 0, .42, 0, [.95, 1.25, .75], [0, 0, .72]).scale.z = 9; p(BOX, '#b5713c', -.19, .27, .06, [.08, .12, .14]); p(BOX, gold, -.232, .28, .06, [.01, .03, .03]); }
+  if (has(1)) { both(s => p(HI, '#1d1a26', s * .135, .8, onFace(.135, .8) + .03, [.098, .075, .02], [0, s * .42, 0])); p(BOX, '#1d1a26', 0, .82, .315, [.09, .018, .016]); }
+  else if (has(0)) { both(s => p(ring(.088, .01), '#7a4a2f', s * .137, .79, onFace(.137, .79) + .028, [1, 1, 1], [0, s * .42, 0])); p(BOX, '#7a4a2f', 0, .8, .322, [.07, .013, .013]); }
+  if (has(2)) { const n = 18, mix = ['#fff4e6', '#d9cfc6', '#ffb9a8']; for (let i = 0; i < n; i++) { const a = i * PI * 2 / n; p(BALL, i % 5 === 0 ? gold : mix[i % 3], Math.sin(a) * .185, .515 - Math.cos(a) * .035, Math.cos(a) * .178 + .012, [.029, .025, .027]); } p(ring(.03, .012), gold, 0, .436, .2, [1, 1, 1], [-.2, 0, 0]); p(BALL, '#ff8a5c', 0, .436, .2, [.024, .024, .012]); }
+  if (has(3)) both(s => { const x = hood ? .3 : .385; p(BALL, gold, s * x, .67, .03, [.02, .02, .02]); p(BALL, '#55b8ef', s * x, .625, .03, [.026, .036, .026]); });
+  if (has(4)) both(s => { p(ring(.056, .02), s > 0 ? '#2f3140' : '#f3ece4', s * .252, .335, .025, [1, 1, 1], [PI / 2, s * .5, 0]); p(BALL, gold, s * .262, .335, .082, [.018, .018, .014]); });
+  if (has(5)) { for (const back of [1, -1]) { const c = new T.CatmullRomCurve3([[.15, .53, 0], [.1, .47, .155], [0, .39, .188], [-.12, .31, .172], [-.21, .27, .06]].map(([x, y, z]) => new T.Vector3(x, y, (z + .016) * back))); p(new T.TubeGeometry(c, 20, .015, 6), '#2f2b38', 0, 0, 0); } p(BOX, '#2f2b38', -.2, .27, .13, [.12, .11, .07], [0, -.5, 0]); p(BALL, gold, -.222, .27, .163, [.02, .02, .012], [0, -.5, 0]); }
   return g;
 }
 export function makeCharacter(who, color) {
   const g = who.av === HUMAN ? human(who.look, color) : animal(who.av, color);
-  bake(g.userData.body); return g;
+  bake(g.userData.body, VINYL); return g;
 }

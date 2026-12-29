@@ -29,7 +29,7 @@ Chụp ảnh và ghi âm cần địa chỉ `https` (Render có sẵn) hoặc `l
 ## Sửa cho riêng hai đứa
 
 - `public/board.js`: địa danh, giá, tụ bài Cơ Hội và Khí Vận, thử thách, icon ném nhau, câu chat nhanh. Giữ 28 ô, mỗi màu 2 ô, để `npm test` vẫn qua.
-- `public/maps.js`: tên địa danh và màu sắc của từng phòng chơi. `public/places.js`: kiểu nhà và phong cảnh từng nước.
+- `public/maps.js`: tên địa danh và màu sắc của từng phòng chơi. `public/places.js`: kiểu nhà, danh thắng quanh bàn cờ, thuyền và vật bay của từng nước. `public/motif.js`: hoa văn viền bàn, sân trái tim, ô cờ.
 - `public/wardrobe.js`: danh sách trang phục. `public/characters.js`: hình 3D của nhân vật và quần áo.
 - `public/engine.js`: luật chơi (tiền ban đầu, tiền qua Xuất Phát, tiền thuê).
 - `public/scene.js`: bàn cờ, camera, đại pháo, B-52. `public/art.js`: hình trên từng ô.

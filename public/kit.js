@@ -15,7 +15,7 @@ const GABLE = new T.ExtrudeGeometry(tri, { depth: 1, bevelEnabled: false }).tran
 const SHARED = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72 });
 export const SOOT = new T.MeshStandardMaterial({ vertexColors: true, color: '#4a4048', roughness: 1 });
 // Gộp mọi khối màu trong nhóm thành một lưới: từ vài chục lệnh vẽ còn một
-export function bake(g) {
+export function bake(g, skin = SHARED) {
   g.updateMatrixWorld(true);
   const inv = g.matrixWorld.clone().invert(), M = new T.Matrix4(), N = new T.Matrix3(), v = new T.Vector3(), P = [], Q = [], C = [], I = [], gone = [];
   g.traverse(m => {
@@ -28,10 +28,10 @@ export function bake(g) {
   });
   gone.forEach(m => { m.removeFromParent(); m.material.dispose(); });
   const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(Q, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(C, 3)); geo.setIndex(I);
-  const m = new T.Mesh(geo, SHARED); m.castShadow = m.receiveShadow = true; g.add(m); g.userData.baked = m; return g;
+  geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(Q, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(C, 3)); geo.setIndex(I); geo.userData.own = 1;
+  const m = new T.Mesh(geo, skin); m.castShadow = m.receiveShadow = true; g.add(m); g.userData.baked = m; return g;
 }
-export const unbake = g => { g?.traverse(m => { if (m.isMesh && m.material === SHARED) m.geometry.dispose(); }); };
+export const unbake = g => { g?.traverse(m => { if (m.isMesh && m.geometry.userData.own) m.geometry.dispose(); }); };
 
 // Bộ "đồ chơi xếp hình": y là đáy của khối
 export const blocks = g => {

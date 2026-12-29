@@ -4,7 +4,8 @@ import { TILES, COLORS, CARDS, DECKS } from './board.js';
 import { MAPS } from './maps.js';
 import { add, mat, bake, unbake, blocks, SOOT, BALL, CONE, CYL, BOX } from './kit.js';
 import { makeCharacter } from './characters.js';
-import { house, decor } from './places.js';
+import { house, decor, around, flyer, ship } from './places.js';
+import { bandCanvas, plazaCanvas, groundCanvas } from './motif.js';
 import { tileCanvas, pipCanvas, cardCanvas } from './art.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,19 +22,22 @@ export function createScene(canvas) {
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping;
   const S = new T.Scene(); S.background = new T.Color('#4fcbd0');
   const cam = new T.PerspectiveCamera(32, 1, .5, 90);
-  const lights = s => {
-    s.add(new T.HemisphereLight('#fff6ea', '#b48fd0', 1.9));
-    const d = new T.DirectionalLight('#fff0d6', 2.3); d.position.set(-6, 12, 6); s.add(d); const front = new T.DirectionalLight('#fff4ea', 1.3); front.position.set(1, 1.5, 10); s.add(front); return d;
+  const lights = (s, fill = 1.3) => {
+    s.add(new T.HemisphereLight('#fff6ea', '#b48fd0', fill > 1 ? 1.9 : 1.75));
+    const d = new T.DirectionalLight('#fff0d6', 2.3); d.position.set(-6, 12, 6); s.add(d); const front = new T.DirectionalLight('#fff4ea', fill); front.position.set(1, 1.5, 10); s.add(front); return d;
   };
-  const sun = lights(S); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
-  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+  const sun = lights(S, .35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+  Object.assign(sun.shadow.camera, { left: -9.5, right: 9.5, top: 9.5, bottom: -9.5, near: 1, far: 34 });
 
   // Biển và đảo
   add(S, CYL, mat('#4fcbd0', { roughness: 1 }), 0, -.8, 0, [60, .1, 60]).castShadow = false;
   const foam = [];
   const seaTop = S.children.at(-1);
-  for (const [r, y] of [[8.9, -.74], [7.9, -.73]]) foam.push(add(S, new T.CylinderGeometry(r, r, .02, 64), mat('#ffffff', { roughness: 1 }), 0, y, 0));
-  const sand = add(S, new T.CylinderGeometry(6.9, 7.3, .5, 64), '#ffffff', 0, -.5, 0), rim = add(S, BOX, '#ffffff', 0, -.13, 0, [9.36, .24, 9.36]), grass = add(S, BOX, '#ffffff', 0, .02, 0, [6, .14, 6]);
+  for (const [r, y] of [[10.4, -.74], [9.4, -.73]]) foam.push(add(S, new T.CylinderGeometry(r, r, .02, 64), mat('#ffffff', { roughness: 1 }), 0, y, 0));
+  const sand = add(S, new T.CylinderGeometry(8.4, 8.8, .5, 72), '#ffffff', 0, -.5, 0), rim = add(S, BOX, '#ffffff', 0, -.13, 0, [9.9, .24, 9.9]), grass = add(S, BOX, '#ffffff', 0, .02, 0, [6, .14, 6]);
+
+  const band = mat('#ffffff'), paint = (m, cv, u = 1, v = 1) => { const x = new T.CanvasTexture(cv); x.colorSpace = T.SRGBColorSpace; x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(u, v); x.anisotropy = R.capabilities.getMaxAnisotropy(); m.map?.dispose(); m.map = x; m.color.set('#ffffff'); m.needsUpdate = true; return x; };
+  for (let i = 0; i < 4; i++) { const h = new T.Group(); h.rotation.y = i * Math.PI / 2; const s = add(h, new T.PlaneGeometry(9.9, .42), band, 0, -.005, 4.73, [1, 1, 1], [-Math.PI / 2, 0, 0]); s.castShadow = false; S.add(h); }
 
   // Ô cờ
   const tiles = TILES.map((t, i) => {
@@ -48,16 +52,21 @@ export function createScene(canvas) {
   const shape = new T.Shape(); shape.moveTo(0, -1.45); shape.bezierCurveTo(-2.9, .4, -1.3, 2.05, 0, .85); shape.bezierCurveTo(1.3, 2.05, 2.9, .4, 0, -1.45);
   const heartGeo = new T.ExtrudeGeometry(shape, { depth: .1, bevelEnabled: true, bevelSize: .06, bevelThickness: .04, bevelSegments: 3, curveSegments: 24 });
   const plaza = [add(S, heartGeo, '#ff9db4', 0, .1, .35, [1.2, 1.2, 1], [-Math.PI / 2, 0, 0]), add(S, heartGeo, '#ffd6df', 0, .16, .33, [1.05, 1.05, 1], [-Math.PI / 2, 0, 0])];
+  plaza[1].material = [mat('#ffffff'), mat('#ffffff')];
   // Tuyết hoặc cánh hoa rơi
   const flakes = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ size: .13, color: '#ffffff' })); flakes.visible = false; S.add(flakes);
-  flakes.geometry.setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 420 }, (_, i) => (i % 3 === 1 ? Math.random() * 7 : (Math.random() - .5) * 17)), 3)); flakes.frustumCulled = false;
+  flakes.geometry.setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 420 }, (_, i) => (i % 3 === 1 ? Math.random() * 7 : (Math.random() - .5) * 20)), 3)); flakes.frustumCulled = false;
   let map = null, land = null;
   function setMap(key) {
+    document.body.dataset.map = MAPS[key] ? key : 'vn';
     if (key === map || !MAPS[key]) return; map = key; const M = MAPS[key];
     S.background.set(M.sea[0]); seaTop.material.color.set(M.sea[0]); foam[0].material.color.set(M.sea[1]); foam[1].material.color.set(M.sea[2]);
-    sand.material.color.set(M.sand); rim.material.color.set(M.rim); grass.material.color.set(M.grass); plaza.forEach((m, i) => m.material.color.set(M.plaza[i]));
+    sand.material.color.set(M.sand); rim.material.color.set(M.rim); grass.material.color.set(M.grass); plaza[0].material.color.set(M.plaza[0]); paint(grass.material, groundCanvas(key)); paint(band, bandCanvas(key), 11, 1);
+    { const x = paint(plaza[1].material[0], plazaCanvas(key), 1 / 4, 1 / 4); x.offset.set(.5, .5); plaza[1].material[1].color.set(M.plaza[0]); }
+    for (const q of Object.values(piles)) q.pad.material.color.set(M.rim);
     tiles.forEach((m, i) => { const x = m.material[2], tex = new T.CanvasTexture(tileCanvas(key, i, sideOf(i))); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = R.capabilities.getMaxAnisotropy(); x.map?.dispose(); x.map = tex; x.needsUpdate = true; });
-    if (land) { S.remove(land); unbake(land); } land = decor(key); S.add(land);
+    if (land) { S.remove(land); unbake(land); } land = new T.Group(); land.add(decor(key), around(key)); S.add(land);
+    for (const [g, make] of [[balloon, flyer], [boat, ship]]) { unbake(g); g.clear(); g.add(make(key)); }
     flakes.visible = !calm && (key === 'jp' || key === 'ru'); flakes.material.color.set(key === 'jp' ? '#ffb0c8' : '#ffffff');
     for (const i in marks) { const d = marks[i].d; setProp(+i); setProp(+i, d); }
   }
@@ -80,10 +89,8 @@ export function createScene(canvas) {
     return () => { fly.visible = false; };
   }
   const balloon = new T.Group(); S.add(balloon);
-  for (let k = 0; k < 8; k++) add(balloon, new T.SphereGeometry(.7, 6, 18, k * Math.PI / 4, Math.PI / 4), k % 2 ? '#ffcf33' : '#ff4f6d', 0, 1, 0, [1, 1.12, 1]);
-  add(balloon, BOX, '#9a6236', 0, -.12, 0, [.28, .22, .28]); for (const x of [-.12, .12]) for (const z of [-.12, .12]) add(balloon, CYL, '#33203a', x * 1.5, .16, z * 1.5, [.012, .42, .012]);
-  const clouds = [[-7, 2.4, -5.5], [6.5, 3, -6.5], [8, 1.8, 1], [-8.5, 1.8, 2.5]].map(([x, y, z]) => { const g = new T.Group(); for (const [a, b, r] of [[-.6, 0, .45], [0, .15, .62], [.65, 0, .42]]) add(g, BALL, mat('#ffffff', { emissive: '#8fb8c4', emissiveIntensity: .35 }), a, b, 0, [r, r * .75, r * .8]); g.position.set(x, y, z); S.add(g); return g; });
-  const boat = new T.Group(); add(boat, BALL, '#c65f3c', 0, 0, 0, [.5, .2, .22]); add(boat, CYL, '#9a6236', 0, .45, 0, [.03, .8, .03]); add(boat, new T.ConeGeometry(.36, .7, 3), '#ffffff', .1, .5, 0, [1, 1, .12]); S.add(boat); bake(balloon); bake(boat);
+  const clouds = [[-9.5, 2.4, -7.5], [9, 3, -8], [11, 1.8, 1], [-11, 1.8, 2.5]].map(([x, y, z]) => { const g = new T.Group(); for (const [a, b, r] of [[-.6, 0, .45], [0, .15, .62], [.65, 0, .42]]) add(g, BALL, mat('#ffffff', { emissive: '#8fb8c4', emissiveIntensity: .35 }), a, b, 0, [r, r * .75, r * .8]); g.position.set(x, y, z); S.add(g); return g; });
+  const boat = new T.Group(); S.add(boat);
 
   // Chuyển động
   const tweens = new Set();
@@ -111,7 +118,7 @@ export function createScene(canvas) {
   let tok = [], pos = [0, 0], focus = null, active = -1;
   const spot = (p, i) => { const [x, z] = tilePos(i), side = sideOf(i), [ax, az] = side < 0 ? [0, 0] : inward(i).map(v => -v * .12), o = p ? .24 : -.24; return side > 0 && side % 2 ? [x + ax, z + o] : [x + o * (side < 0 ? 1.3 : 1), z + az]; };
   const put = (p, i) => { pos[p] = i; const [x, z] = spot(p, i); tok[p].position.set(x, .14, z); };
-  function setPlayers(list) { tok.forEach(t => { S.remove(t); unbake(t); }); graves.forEach(g => S.remove(g)); graves = []; dead = []; focus = null; tok = list.map((a, p) => { const g = makeCharacter(a, COLORS[p]); g.scale.setScalar(.82); S.add(g); return g; }); list.forEach((a, p) => put(p, a.pos ?? 0)); }
+  function setPlayers(list) { tok.forEach(t => { S.remove(t); unbake(t); }); graves.forEach(g => S.remove(g)); graves = []; dead = []; focus = null; tok = list.map((a, p) => { const g = makeCharacter(a, COLORS[p]); g.scale.setScalar(.9); g.userData.body.userData.baked.rotation.x = -.3; /* ngả ra sau để camera thấy mặt */ S.add(g); return g; }); list.forEach((a, p) => put(p, a.pos ?? 0)); }
   async function hop(p, i, ms = 230, h = .55) {
     const g = tok[p], a = g.position.clone(), [x, z] = spot(p, i), B = g.userData.body; pos[p] = i; focus = p;
     await tween(ms, k => { g.position.set(a.x + (x - a.x) * k, .14 + Math.sin(k * Math.PI) * h, a.z + (z - a.z) * k); const q = Math.sin(k * Math.PI); B.scale.set(1 - q * .12, 1 + q * .22, 1 - q * .12); g.rotation.y = Math.max(-.7, Math.min(.7, (x - a.x) * .7)) * q; });
@@ -206,7 +213,7 @@ export function createScene(canvas) {
   addEventListener('resize', size); size();
   function camera(dt, now) {
     const free = Math.max(200, H - pad[0] - pad[1]), tan = Math.tan(cam.fov * Math.PI / 360);
-    const el = W - pad[2] < H ? 1.08 : .9, need = Math.max(5.1 / (tan * cam.aspect * (W - pad[2]) / W) + 3.3, (4.75 * Math.sin(el) + .9) / (tan * free / H) + 1.5);
+    const el = W - pad[2] < H ? 1.05 : .8, need = Math.max(5.1 / (tan * cam.aspect * (W - pad[2]) / W) + 3.3, (5.05 * Math.sin(el) + 1.05) / (tan * free / H) + 1.5);
     const on = focus !== null && tok[focus], z = on ? (W < H ? .6 : .74) : 1, g = calm ? 1 : 1 - Math.exp(-dt * 4);
     const tx = on ? tok[focus].position.x * .8 : 0, tz = on ? tok[focus].position.z * .8 : 0;
     look.x += (tx - look.x) * g; look.z += (tz - look.z) * g;
@@ -233,14 +240,14 @@ export function createScene(canvas) {
   R.setAnimationLoop(() => {
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now; step(now);
     if (!calm) {
-      balloon.position.set(-5.7 + Math.sin(now / 5000) * .3, 1.6 + Math.sin(now / 1700) * .15, -4.6 + Math.cos(now / 6000) * .3); balloon.rotation.y = now / 6000;
+      balloon.position.set(-5.9 + Math.sin(now / 5000) * .3, 2.5 + Math.sin(now / 1700) * .15, -5.6 + Math.cos(now / 6000) * .3); balloon.rotation.y = Math.sin(now / 4000) * .5;
       clouds.forEach((c, k) => { c.position.x += Math.sin(now / 4000 + k) * dt * .12; });
       for (const k in piles) { const q = piles[k], on = hot === k; q.g.position.y = .11 + (on ? Math.abs(Math.sin(now / 260)) * .16 : 0); }
       foam.forEach((m, k) => m.scale.setScalar(1 + Math.sin(now / 1400 + k) * .012));
-      const a = now / 14000; boat.position.set(Math.cos(a) * 9.6, -.66 + Math.sin(now / 600) * .03, Math.sin(a) * 9.6); boat.rotation.y = -a - Math.PI / 2;
+      const a = now / 14000; boat.position.set(Math.cos(a) * 10.8, -.7 + Math.sin(now / 600) * .03, Math.sin(a) * 10.8); boat.rotation.y = -a - Math.PI / 2;
       if (flakes.visible) { const q = flakes.geometry.attributes.position; for (let i = 0; i < q.count; i++) { let y = q.getY(i) - dt * (.45 + (i % 5) * .09); if (y < 0) y = 7; q.setXYZ(i, q.getX(i) + Math.sin(now / 900 + i) * dt * .3, y, q.getZ(i)); } q.needsUpdate = true; }
       tok.forEach((t, p) => { if (dead[p]) return; const B = t.userData.body, k = active === p ? 1 : .3; if (focus !== p) { const q = Math.abs(Math.sin(now / 330 + p)); B.position.y = q * .1 * k; B.scale.set(1, 1 + Math.sin(now / 330 + p) * .02, 1); } else B.position.y = 0; if (gun.visible) return; const left = shake[p] - now; B.rotation.z = left > 0 && t.userData.hit ? Math.sin(left / 32) * left / 1100 : 0; if (left > 0 && !t.userData.hit) B.position.y += Math.sin(left / 420 * Math.PI) * .4; });
-    } else balloon.position.set(-5.7, 1.6, -4.6);
+    } else balloon.position.set(-5.9, 2.5, -5.6);
     for (let k = hearts.length; k--;) { const m = hearts[k], u = m.userData; u.life -= dt; u.v[1] -= dt * 3; m.position.x += u.v[0] * dt; m.position.y += u.v[1] * dt; m.position.z += u.v[2] * dt; m.rotation.y += dt * 4; if (u.life < 0) { S.remove(m); m.material.dispose(); hearts.splice(k, 1); } }
     for (let k = puffs.length; k--;) { const m = puffs[k], u = m.userData; u.age += dt; const q = u.age / u.life; if (q >= 1) { S.remove(m); puffs.splice(k, 1); continue; } if (q < 0) continue; u.v[1] -= dt * 2; m.position.x += u.v[0] * dt; m.position.y = Math.max(.15, m.position.y + u.v[1] * dt); m.position.z += u.v[2] * dt; m.scale.setScalar(Math.max(.001, u.r * Math.sin(Math.min(1, q * 1.15 + .12) * Math.PI) * 1.15)); }
     camera(dt, now); R.render(S, cam); if (live) { live.rotation.y = calm ? .3 : Math.sin(now / 1400) * .8; studio.render(live.parent, eyeCam); }
@@ -251,7 +258,7 @@ export function createScene(canvas) {
   // Phòng thử đồ: chụp ảnh nhỏ và xem trước nhân vật xoay
   const studio = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), eyeCam = new T.PerspectiveCamera(24, 1, .1, 20), shots = new Map(); studio.setSize(260, 260, false);
   const stage = who => { const s = new T.Scene(), g = makeCharacter(who, '#ff4f6d'); lights(s); s.add(g); return g; };
-  const aim = v => { const [y, d] = { head: [.88, 2.1], feet: [.2, 2] }[v] ?? [.66, 3.5]; eyeCam.position.set(d * .2, y + d * .11, d); eyeCam.lookAt(0, y, 0); };
+  const aim = v => { const [y, d] = { head: [.93, 2.5], feet: [.2, 2] }[v] ?? [.69, 3.7]; eyeCam.position.set(d * .2, y + d * .11, d); eyeCam.lookAt(0, y, 0); };
   function face(who, view = 'all') {
     const key = view + who.av + JSON.stringify(who.look ?? ''); if (shots.has(key)) return shots.get(key);
     const g = stage(who); aim(view); studio.render(g.parent, eyeCam); const url = studio.domElement.toDataURL(); unbake(g); if (shots.size > 400) shots.clear(); shots.set(key, url); if (live) aim('all'); return url;

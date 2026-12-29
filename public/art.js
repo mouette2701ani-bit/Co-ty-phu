@@ -2,6 +2,7 @@
 import { TILES, GROUPS } from './board.js';
 import { MAPS, place } from './maps.js';
 
+import { sprig } from './motif.js';
 const INK = '#3a2340';
 const ART = (c) => {
   const f = (col, ...p) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.fill(); };
@@ -107,6 +108,7 @@ export function tileCanvas(map, i, side) {
     if (side === 0) c.fillRect(0, 0, W, band); if (side === 2) c.fillRect(0, H - band, W, band);
     if (side === 1) c.fillRect(W - band, 0, band, H); if (side === 3) c.fillRect(0, 0, band, H);
   }
+  { const r = side < 0 ? 24 : 15, q = r + 8; c.globalAlpha = .75; for (const [x, y] of [[x0 + q, top + q], [x1 - q, top + q], [x0 + q, bottom - q], [x1 - q, bottom - q]]) if (side < 0 || y < H / 2 || flat) sprig(c, map, x, y, r); c.globalAlpha = 1; }
   const mid = (x0 + x1) / 2, art = side < 0 ? 128 : flat ? 78 : 96;
   const words = side < 0 || flat || t.name.length < 9 ? [t.name] : t.name.split(' ').reduce((a, x) => {
     const n = a.length - 1; if (n >= 0 && (a[n] + ' ' + x).length < 9) a[n] += ' ' + x; else a.push(x); return a; }, []);

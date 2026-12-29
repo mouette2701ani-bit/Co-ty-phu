@@ -1,8 +1,8 @@
 // Tủ đồ: thử từng món ngay trên nhân vật.
-import { ITEMS, SKIN, HAIRC, CLOTH, randomLook } from './wardrobe.js';
+import { ITEMS, EYES, SKIN, HAIRC, CLOTH, randomLook } from './wardrobe.js';
 import { HUMAN } from './board.js';
 
-const TABS = { set: 'Trọn bộ', hat: 'Mũ', top: 'Áo', pants: 'Quần', skirt: 'Váy', shoe: 'Giày', acc: 'Trang sức', hair: 'Tóc & da' };
+const TABS = { set: 'Trọn bộ', hat: 'Mũ', top: 'Áo', pants: 'Quần', skirt: 'Váy', shoe: 'Giày', acc: 'Trang sức', hair: 'Tóc & mặt' };
 const COLOR = { hat: 'hatc', top: 'topc', pants: 'botc', skirt: 'botc', shoe: 'shoec', hair: 'hairc' };
 const NAMES = ['trắng', 'đen', 'đỏ', 'hồng', 'cam', 'vàng', 'xanh lá', 'xanh trời', 'xanh đậm', 'tím'];
 export function closet({ open, dlg, world, look, done }) {
@@ -22,7 +22,7 @@ export function closet({ open, dlg, world, look, done }) {
       const l = { ...look, [k]: k === 'acc' ? 1 << i : i }; if (k === 'top' || k === 'bot') l.set = 0;
       return `<button class="item" data-do="pick:${k}:${i}" aria-pressed="${on}"><img alt="" src="${world.face({ av: HUMAN, look: l }, view)}">${ITEMS[k][i]}</button>`;
     }).join('');
-    dlg.querySelector('#cbody').innerHTML = (COLOR[tab] ? swatch(COLOR[tab], tab === 'hair' ? HAIRC : CLOTH, tab === 'hair' ? 'Màu tóc' : 'Màu') : '') + (tab === 'hair' ? swatch('skin', SKIN, 'Màu da') : '') + (tab === 'set' ? swatch('topc', CLOTH, 'Màu chính') + swatch('botc', CLOTH, 'Màu phụ') : '') + `<div class="items">${items}</div>`;
+    dlg.querySelector('#cbody').innerHTML = (COLOR[tab] ? swatch(COLOR[tab], tab === 'hair' ? HAIRC : CLOTH, tab === 'hair' ? 'Màu tóc' : 'Màu') : '') + (tab === 'hair' ? swatch('skin', SKIN, 'Màu da') + swatch('eye', EYES, 'Màu mắt') : '') + (tab === 'set' ? swatch('topc', CLOTH, 'Màu chính') + swatch('botc', CLOTH, 'Màu phụ') : '') + `<div class="items">${items}</div>`;
   }
   dlg.addEventListener('close', () => { world.preview(null); done(look); }, { once: true }); draw();
 }
