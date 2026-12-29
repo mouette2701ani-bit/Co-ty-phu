@@ -258,7 +258,7 @@ export function createScene(canvas) {
   // Phòng thử đồ: chụp ảnh nhỏ và xem trước nhân vật xoay
   const studio = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), eyeCam = new T.PerspectiveCamera(24, 1, .1, 20), shots = new Map(); studio.setSize(260, 260, false);
   const stage = who => { const s = new T.Scene(), g = makeCharacter(who, '#ff4f6d'); lights(s); s.add(g); return g; };
-  const aim = v => { const [y, d] = { head: [.93, 2.5], feet: [.2, 2] }[v] ?? [.69, 3.7]; eyeCam.position.set(d * .2, y + d * .11, d); eyeCam.lookAt(0, y, 0); };
+  const aim = v => { const [y, d] = { head: [.98, 2.75], feet: [.16, 1.5], body: [.42, 2.2] }[v] ?? [.74, 4]; eyeCam.position.set(d * .2, y + d * .11, d); eyeCam.lookAt(0, y, 0); };
   function face(who, view = 'all') {
     const key = view + who.av + JSON.stringify(who.look ?? ''); if (shots.has(key)) return shots.get(key);
     const g = stage(who); aim(view); studio.render(g.parent, eyeCam); const url = studio.domElement.toDataURL(); unbake(g); if (shots.size > 400) shots.clear(); shots.set(key, url); if (live) aim('all'); return url;
